@@ -89,6 +89,9 @@ Dispatch in a fresh session with a ≤2-line pointer, never a hand-off prompt:
 `/<entry skill> <project>, <task id> — first read the tracker at <absolute tracker path>` — skill ← the recipe ·
 project and path ← the tracker header · task id ← the row (`D1`, `CB3`, `D5:B2`). The bridge (repo, base branch,
 pre-work location, scope fence) carries the rest; if you are restating it, stop — fix the bridge, not the prompt.
+**Next actions:** an item that names its skill in backticks gets the same line with task id `next` (first skill
+only; an item naming none gets none). A session handed `next` works the first Next-actions item that names the
+skill it was started with, then that item's handle, row and bridge.
 **CE interop:** when a CE skill offers a launch, work or goal prompt (or to start the next skill in-session) for
 project work, this line *is* that prompt — write any remaining scope into the bridge first, then point.
 **Cross-repo:** run the line from the bridge's repo; the absolute tracker path lets the fresh session read this
