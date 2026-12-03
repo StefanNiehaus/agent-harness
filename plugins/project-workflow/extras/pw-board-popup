@@ -23,8 +23,10 @@ set -u
 self=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}")
 reader="$(dirname "$self")/../bin/pw-board"
 
-usage() { sed -n '4,12p' "$self" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n 's/^#   \(pw-board-popup .*\)/\1/p' "$self"; }
 die() { printf 'pw-board-popup: %s\n' "$1" >&2; exit "${2:-1}"; }
+# A popup closes as soon as its command exits, so on a terminal wait for a key before failing.
+fail() { [ -t 0 ] && read -rsn1 -p "press a key" </dev/tty; exit 1; }
 
 repo=()
 cwd=$PWD
@@ -37,15 +39,20 @@ fi
 
 board() { "$reader" ${repo[@]+"${repo[@]}"} "$@"; }
 
-row_field() { # <project> <id> <field number>; fails when the row is unknown
-  board rows "$1" | awk -F'\t' -v id="$2" -v n="$3" '$1 == id { print $n; found = 1 } END { exit !found }'
+# read_row <project> <id>: sets status, line and brief from the row, or dies when there is no such row.
+read_row() {
+  local row
+  row=$(board rows "$1" | awk -F'\t' -v id="$2" '$1 == id { print; exit }')
+  [ -n "$row" ] || die "no row $2 in $1" 2
+  # A tab is whitespace to read, which would merge empty columns; split on a unit separator instead.
+  IFS=$'\x1f' read -r _ _ _ status line brief _ <<<"${row//$'\t'/$'\x1f'}"
 }
 
-line_for() { # <project> <id>: the row's dispatch line; a row that needs a skill picked offers its candidates
-  local status candidates
-  status=$(row_field "$1" "$2" 4) || die "no row $2 in $1" 2
+line_for() {
+  local status line brief candidates
+  read_row "$1" "$2"
   case "$status" in
-    line) row_field "$1" "$2" 5 ;;
+    line) printf '%s\n' "$line" ;;
     pick)
       candidates=$(board line "$1" "$2")
       if [ -t 0 ] && command -v fzf >/dev/null; then
@@ -59,14 +66,16 @@ line_for() { # <project> <id>: the row's dispatch line; a row that needs a skill
   esac
 }
 
-copy() { # <text>
+# wl-copy and xclip stay running to serve the clipboard; their output goes nowhere so they never hold a
+# pipe or the popup open.
+copy() {
   local via=""
   if [ -n "${TMUX:-}" ] && command -v tmux >/dev/null; then
     printf '%s' "$1" | tmux load-buffer -w - && via="tmux buffer"
   elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null; then
-    printf '%s' "$1" | wl-copy && via=wl-copy
+    printf '%s' "$1" | wl-copy >/dev/null 2>&1 && via=wl-copy
   elif [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null; then
-    printf '%s' "$1" | xclip -selection clipboard && via=xclip
+    printf '%s' "$1" | xclip -selection clipboard >/dev/null 2>&1 && via=xclip
   elif command -v pbcopy >/dev/null; then
     printf '%s' "$1" | pbcopy && via=pbcopy
   fi
@@ -75,7 +84,7 @@ copy() { # <text>
   return 0
 }
 
-launch() { # <line> <task id>
+launch() {
   if [ -n "${PW_BOARD_LAUNCH:-}" ]; then
     "$PW_BOARD_LAUNCH" "$1" "$cwd" "$2"
   else
@@ -83,37 +92,39 @@ launch() { # <line> <task id>
   fi
 }
 
-folder_of() { # <project>: the project's folder name
-  board json "$1" | python3 -c 'import json, sys; print(json.load(sys.stdin)["project"]["folder"])'
+folder_of() {
+  local json
+  json=$(board json "$1") || return
+  printf '%s' "$json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["project"]["folder"])'
 }
 
-brief() { # <project> <id>
-  local path
-  path=$(row_field "$1" "$2" 6) || die "no row $2 in $1" 2
-  [ -n "$path" ] || die "$2 has no brief"
-  [ -f "$path" ] || die "brief not found: $path"
-  case "$path" in
-    *.md) command -v glow >/dev/null && { glow -p "$path"; return; } ;;
+open_brief() {
+  local status line brief
+  read_row "$1" "$2"
+  [ -n "$brief" ] || die "$2 has no brief"
+  [ -f "$brief" ] || die "brief not found: $brief"
+  case "$brief" in
+    *.md) [ -t 1 ] && command -v glow >/dev/null && { glow -p "$brief"; return; } ;;
   esac
-  "${PAGER:-less}" "$path"
+  "${PAGER:-less}" "$brief"
 }
 
-preview() { # <project> <id>
-  local status
-  status=$(row_field "$1" "$2" 4)
+preview() {
+  local status line brief
+  read_row "$1" "$2"
   case "$status" in
-    line) row_field "$1" "$2" 5 ;;
+    line) printf '%s\n' "$line" ;;
     pick) echo "pick a skill on enter:"; board line "$1" "$2" 2>/dev/null | sed 's/^/  /' ;;
     *) echo "no dispatch line" ;;
   esac
-  local path
-  path=$(row_field "$1" "$2" 6)
-  [ -n "$path" ] && echo "brief: $path"
+  [ -n "$brief" ] && echo "brief: $brief"
   echo
   board show "$1" --width "${FZF_PREVIEW_COLUMNS:-80}"
 }
 
-status() { # newest board-shaped project: root, chip tally, critical path; prints nothing on any error
+# status: the newest board-shaped project's root, chip tally and critical path. Prints nothing on any error,
+# so a tmux status line never shows one.
+status() {
   local tracker
   tracker=$(board projects 2>/dev/null | awk -F'\t' '$4 == "v1" { print $5; exit }')
   [ -n "$tracker" ] || return 0
@@ -128,7 +139,7 @@ print(out + (" · " + path if path else ""))
   return 0
 }
 
-pick_project() { # the one board-shaped project, or the owner's pick when there are several
+pick_project() {
   local projects
   projects=$(board projects | awk -F'\t' '$4 == "v1"')
   [ -n "$projects" ] || die "no project with a board here" 2
@@ -139,20 +150,19 @@ pick_project() { # the one board-shaped project, or the owner's pick when there 
   fi
 }
 
-picker() { # [<project>]
-  local project=${1:-} q p
+picker() {
+  local project=${1:-} rows q p
   [ -n "$project" ] || project=$(pick_project) || exit $?
   [ -n "$project" ] || exit 0
-  folder_of "$project" >/dev/null || exit 2
+  rows=$(board rows "$project") || exit 2
   command -v fzf >/dev/null || die "fzf is not installed" 2
-  # Each key calls this script back with the project and the row id; the action re-reads the row.
   q=$(printf '%q ' "$self" ${repo[@]+"${repo[@]}"})
   p=$(printf '%q' "$project")
-  board rows "$project" | fzf --delimiter '\t' --with-nth 7 --no-sort --layout reverse \
+  printf '%s\n' "$rows" | fzf --delimiter '\t' --with-nth 7 --no-sort --layout reverse \
     --header 'enter dispatch · ctrl-y copy · ctrl-o brief · ctrl-r reconcile' \
     --preview "$q preview $p {1}" --preview-window 'down,60%,wrap' \
     --bind "enter:become($q dispatch $p {1})" \
-    --bind "ctrl-y:execute-silent($q copy $p {1})+abort" \
+    --bind "ctrl-y:become($q copy $p {1})" \
     --bind "ctrl-o:execute($q brief $p {1})" \
     --bind "ctrl-r:become($q reconcile $p)"
 }
@@ -162,9 +172,9 @@ case "${1:-}" in
     [ $# -eq 3 ] || die "$1 needs <project> <id>" 2
     id=${3%$'\t'}
     case "$1" in
-      dispatch) line=$(line_for "$2" "$id") || exit 1; launch "$line" "$id" ;;
-      copy) line=$(line_for "$2" "$id") || exit 1; copy "$line" ;;
-      brief) brief "$2" "$id" ;;
+      dispatch) line=$(line_for "$2" "$id") || fail; launch "$line" "$id" ;;
+      copy) line=$(line_for "$2" "$id") || fail; copy "$line" ;;
+      brief) open_brief "$2" "$id" ;;
       preview) preview "$2" "$id" ;;
     esac
     ;;

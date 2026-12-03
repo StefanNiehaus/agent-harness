@@ -41,13 +41,18 @@ check "the hook gets the line, the working directory and the task id" "$(cat "$w
   "$line"$'\n'"$work"$'\n'"D3"
 
 rm -f "$work/hooked"
-(cd "$work" && PW_BOARD_LAUNCH="$bin/hook" "$popup" dispatch "$fx" D4 >/dev/null 2>&1)
+(cd "$work" && PW_BOARD_LAUNCH="$bin/hook" "$popup" dispatch "$fx" D4 >/dev/null 2>&1 </dev/null)
 rc=$?
 check "a row with no line fails and never calls the hook" "$rc $([ -e "$work/hooked" ] && echo hooked)" "1 "
 
 (cd "$work" && PW_BOARD_LAUNCH="$bin/hook" "$popup" reconcile "$fx" >/dev/null 2>&1)
 check "reconcile hands /pw-status <project> to the hook" "$(cat "$work/hooked" 2>/dev/null)" \
   "/pw-status GH-12-stoep-sync"$'\n'"$work"$'\n'"reconcile"
+
+out=$("$popup" preview "$fx" D3)
+check "preview starts with the row's line" "${out%%$'\n'*}" "$line"
+out=$(PAGER=cat "$popup" brief "$fx" decision-1 2>&1)
+check "brief opens the row's brief" "$(printf '%s' "$out" | grep -c 'Merge strategy brief')" 1
 
 repo="$work/repo"
 git init -q "$repo"
