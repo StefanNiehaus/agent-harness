@@ -248,7 +248,6 @@ def decisions(lines, folder):
 
 
 def messages(lines):
-    """Unread count and oldest unread date. A line stays unread until each reader strikes its own ID."""
     unread, dates = 0, []
     for line in section(lines, "Messages"):
         if not line.startswith("- ") or line.startswith("- ~~"):

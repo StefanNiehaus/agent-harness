@@ -1,18 +1,15 @@
-// The board comes from the plugin's tracker reader, `bin/pw-board json`, the one parser of the tracker.
-// This module turns one run of it into what the mod draws; register.tsx does the running.
 import type { BoardState, ReaderJson } from '../types'
 
 export const SCHEMA = 'pw-board/1'
 
-/** How one attempt to run the reader ended. */
 export type ReaderRun =
   | { kind: 'missing' }
   | { kind: 'ran'; exitCode: number; stdout: string; stderr: string }
   | { kind: 'rejected'; message: string; elapsedMs: number; timeoutMs: number }
 
-/** The reader beside the mod: `<plugin>/mod` is the mod's root, the reader is `<plugin>/bin/pw-board`. */
-export const readerPath = (modRoot: string): string =>
-  [modRoot, '..', 'bin', 'pw-board'].join('/').replace(/[\\/]+/g, '/')
+export const join = (...parts: string[]) => parts.join('/').replace(/[\\/]+/g, '/')
+
+export const readerPath = (modRoot: string): string => join(modRoot, '..', 'bin', 'pw-board')
 
 const parse = (stdout: string): ReaderJson | null => {
   try {

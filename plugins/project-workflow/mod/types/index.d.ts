@@ -60,19 +60,15 @@ export type ReaderJson = {
   reason?: string
 }
 
-/** What one reader run came to: a board, an old-shape tracker, or why there is no board. */
 export type BoardState =
   | { kind: 'board'; project: ReaderProject; board: ReaderBoard }
   | { kind: 'old'; reason: string }
   | { kind: 'error'; message: string }
 
-/** The selected project's last reader result, and the inputs it was read from. */
 export type BoardSlot = { dir: string; signature: string; state: BoardState }
 
-/** One `scratch/<root>-<short-name>/` folder holding a tracker.md. */
 export type Project = { dir: string; folder: string; mtimeMs: number }
 
-/** The repo the session is in: its main checkout (null outside git) and whether a config opts it in. */
 export type Repo = { main: string | null; isOptedIn: boolean }
 
 declare module 'claude-code' {

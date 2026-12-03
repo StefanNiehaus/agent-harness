@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderSurface, Register } from 'claude-code'
 
 import type { BoardSlot, BoardState, Chip, Project, ReaderBoard, Repo } from '../types'
-import { interpret, readerPath } from './reader'
+import { interpret, join, readerPath } from './reader'
 import type { ReaderRun } from './reader'
 
 const PANE = 'pw-board'
@@ -10,7 +10,7 @@ const TITLE = 'Project board'
 const BRIEF_PANE = 'pw-board-brief'
 const POLL_MS = 4000
 const READER_TIMEOUT_MS = 10000
-const BRIEF_RE = /[\\/]scratch[\\/]([^\\/]+)[\\/]briefs[\\/]([^\\/]+\.(md|html))$/
+const BRIEF_RE = /[\\/]scratch[\\/]([^\\/]+)[\\/]briefs[\\/]([^\\/]+\.(?:md|html))$/
 
 const CHIP_LOOK: Record<Chip, { word: string; color: string }> = {
   '⬜': { word: 'todo', color: 'inactive' },
@@ -36,9 +36,6 @@ const selected = atom({ plugin: 'pw-board', key: 'selected' } as const, null)
 const brief = atom({ plugin: 'pw-board', key: 'brief' } as const, null)
 const isBandHidden = atom({ plugin: 'pw-board', key: 'isBandHidden' } as const, false)
 
-const join = (...parts: string[]) => parts.join('/').replace(/[\\/]+/g, '/')
-
-/** The repo's main checkout, where every project folder lives; null outside git. */
 const mainCheckout = async ($: EngineInterface): Promise<string | null> => {
   const root = await $.session.root()
   const run = await $.process
@@ -61,14 +58,15 @@ const today = (now: number) => {
 
 /** What the reader's answer depends on: the tracker, the Queue, the briefs folder and the date. */
 const signature = async ($: EngineInterface, dir: string) =>
-  [
-    await mtime($, join(dir, 'tracker.md')),
-    await mtime($, join(dir, 'decomposition.md')),
-    await mtime($, join(dir, 'briefs')),
-    today(await $.clock.now()),
-  ].join('|')
+  (
+    await Promise.all([
+      mtime($, join(dir, 'tracker.md')),
+      mtime($, join(dir, 'decomposition.md')),
+      mtime($, join(dir, 'briefs')),
+      $.clock.now().then(today),
+    ])
+  ).join('|')
 
-/** Runs `pw-board json` on one project folder; never rejects. */
 const runReader = async ($: EngineInterface, dir: string): Promise<BoardState> => {
   const reader = readerPath($.plugin.root)
   const isThere = await $.fs.stat(reader).then(s => s.kind === 'file').catch(() => false)
@@ -86,7 +84,6 @@ const runReader = async ($: EngineInterface, dir: string): Promise<BoardState> =
   return interpret(run, reader)
 }
 
-/** Lists the project folders, then reruns the reader for the selected one when its inputs changed. */
 const look = async ($: EngineInterface, isForced: boolean) => {
   const main = await mainCheckout($)
   const configs = main
@@ -103,13 +100,15 @@ const look = async ($: EngineInterface, isForced: boolean) => {
 
   const scratch = main ? join(main, 'scratch') : null
   const entries = scratch ? await $.fs.list(scratch).catch(() => []) : []
-  const found: Project[] = []
-  for (const entry of entries) {
-    if (entry.kind !== 'dir' || scratch === null) continue
-    const dir = join(scratch, entry.name)
-    const stat = await $.fs.stat(join(dir, 'tracker.md')).catch(() => null)
-    if (stat) found.push({ dir, folder: entry.name, mtimeMs: stat.mtimeMs })
-  }
+  const scanned = await Promise.all(
+    entries.map(async (entry): Promise<Project | null> => {
+      if (entry.kind !== 'dir' || scratch === null) return null
+      const dir = join(scratch, entry.name)
+      const stat = await $.fs.stat(join(dir, 'tracker.md')).catch(() => null)
+      return stat ? { dir, folder: entry.name, mtimeMs: stat.mtimeMs } : null
+    }),
+  )
+  const found = scanned.filter((p): p is Project => p !== null)
   const known = await read($, projects)
   const isSame =
     found.length === known.length &&
@@ -133,7 +132,6 @@ const look = async ($: EngineInterface, isForced: boolean) => {
   const slot = await read($, boardSlot)
   if (!isForced && slot?.dir === pick && slot.signature === sig) return
   const state = await runReader($, pick)
-  // A failed run keeps no signature, so the next poll tries again.
   const next: BoardSlot = { dir: pick, signature: state.kind === 'error' ? '' : sig, state }
   await update($, boardSlot, () => next)
 }
@@ -159,13 +157,11 @@ const current = async ($: EngineInterface): Promise<Project | null> => {
   return list.find(p => p.dir === pick) ?? list[0] ?? null
 }
 
-/** The reader's state for this project, or null while it has not been read yet. */
 const stateOf = async ($: EngineInterface, project: Project): Promise<BoardState | null> => {
   const slot = await read($, boardSlot)
   return slot && slot.dir === project.dir ? slot.state : null
 }
 
-/** Opens a file with the operating system's default app. */
 const openFile = async ($: EngineInterface, path: string) => {
   const isWindows = /^[A-Za-z]:/.test(path)
   if (isWindows) {
@@ -177,24 +173,23 @@ const openFile = async ($: EngineInterface, path: string) => {
   await $.process.run([opener, path]).catch(() => null)
 }
 
-/** A markdown brief opens in the brief pane; any other brief in the host's default app. */
+const isMarkdown = (path: string) => /\.md$/i.test(path)
+
 const openBrief = async ($: EngineInterface, path: string, title: string) => {
-  if (!/\.md$/i.test(path)) return openFile($, path)
+  if (!isMarkdown(path)) return openFile($, path)
   await update($, brief, () => path)
   await $.ui.open({ id: BRIEF_PANE, title })
 }
 
-/** Copies a dispatch line; where the surface cannot, a toast shows it to copy by hand. */
 const copyLine = async ($: EngineInterface, line: string, surface: RenderSurface) => {
   const copied = await $.ui.copy({ text: line, surface }).catch(() => null)
   if (!copied?.isCopied) $.ui.toast(line)
 }
 
-/** Adds a dispatch line to this session's prompt at the cursor, keeping any draft. */
 const fillLine = ($: EngineInterface, line: string) => void $.prompt.fill({ text: line, mode: 'insert' })
 
 const briefTitle = (text: string, path: string): string => {
-  const found = /\.md$/i.test(path) ? /^#\s+(.+)$/m.exec(text) : /<title>([^<]*)<\/title>/i.exec(text)
+  const found = isMarkdown(path) ? /^#\s+(.+)$/m.exec(text) : /<title>([^<]*)<\/title>/i.exec(text)
   return found?.[1]?.trim() || path.replace(/^.*[\\/]/, '')
 }
 
@@ -231,7 +226,6 @@ export const register: Register = on => {
     return result
   })
 
-  // The board pane.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Select, Code } = $.ui.resolve(e)
     const list = await read($, projects)
@@ -366,7 +360,7 @@ export const register: Register = on => {
                 {d.brief_path && d.exists && (
                   <Button
                     key={`brief-${i}`}
-                    label={/\.md$/i.test(d.brief_path) ? 'View brief' : 'Open brief'}
+                    label={isMarkdown(d.brief_path) ? 'View brief' : 'Open brief'}
                     variant="secondary"
                     onPress={() => openBrief($, d.brief_path ?? '', d.text)}
                   />
@@ -451,7 +445,6 @@ export const register: Register = on => {
     )
   })
 
-  // A markdown brief, opened from the board or from its card.
   on('ui.render', { component: 'Pane', requestId: BRIEF_PANE }, async ($, e) => {
     const { Box, Text, Markdown } = $.ui.resolve(e)
     const path = await read($, brief)
@@ -471,7 +464,6 @@ export const register: Register = on => {
     )
   })
 
-  // The band above the prompt.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const project = await current($)
     if (e.props.hasSurvey || !project || (await read($, isBandHidden))) return next(e)
@@ -506,7 +498,6 @@ export const register: Register = on => {
     )
   })
 
-  // A card under the tool call that writes a brief.
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const input = e.props.input as { file_path?: unknown } | undefined
     const path = typeof input?.file_path === 'string' ? input.file_path : ''
@@ -516,7 +507,7 @@ export const register: Register = on => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const row = await next(e)
     const title = briefTitle(await readOr($, path, ''), path)
-    const isMarkdown = match[3]?.toLowerCase() === 'md'
+    const isMarkdownBrief = isMarkdown(path)
 
     return (
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
@@ -530,7 +521,7 @@ export const register: Register = on => {
           </Box>
           <Button
             key="open-brief"
-            label={isMarkdown ? 'View' : 'Open'}
+            label={isMarkdownBrief ? 'View' : 'Open'}
             variant="secondary"
             onPress={() => openBrief($, path, title)}
           />
