@@ -137,7 +137,7 @@ The mod carries its own tracker parser (`mod/hooks/tracker.ts`), which has falle
 | Gate | Command | Proves |
 |---|---|---|
 | All repo tests | `tests/run` | reader incl. `board.messages`, mod path coupling, structure and denylist rules |
-| Mod manifest and module | `claude plugin validate plugins/project-workflow/mod` | manifest, module compile |
+| Mod manifest and module | `claude plugin validate plugins/project-workflow/mod` | manifest only (fails nothing in module code) |
 | Mod tests | `claude plugin test plugins/project-workflow/mod` | R8 interpretation |
 | Mod typecheck | `tsc --noEmit` over `mod/hooks` and `mod/types` against the plugin-authoring skill's bundled `claude-code.d.ts`, from a scratch folder outside the repo | API use in `register.tsx` |
 

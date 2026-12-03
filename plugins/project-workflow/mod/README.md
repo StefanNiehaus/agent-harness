@@ -47,6 +47,13 @@ Claude Code writes generated type files into `.claude-plugin/types/` when it loa
   [`tests/pw-board.test.sh`](../../../tests/pw-board.test.sh); when a template changes, update those. The mod
   draws the reader's `pw-board/1` JSON, typed in `types/index.d.ts`, and `hooks/reader.ts` turns one reader run
   into a board, an old-shape notice or an error.
-- `claude plugin validate <this folder>` checks the manifest and module; `claude plugin test <this folder>`
-  runs the tests of how a reader run is read (`hooks/reader.test.ts`). `tests/run` checks that the reader is
-  where the mod looks for it.
+- `claude plugin validate <this folder>` checks the manifest and lists the hooks; it fails nothing in the
+  module's code. `claude plugin test <this folder>` runs only the `*.test.ts` files (`hooks/reader.test.ts`,
+  how a reader run is read). `tests/run` checks that the reader is where the mod looks for it.
+- None of these type-checks the module, so a misused mod API (a wrong prop, argument or mode) passes all three
+  and fails only when Claude Code loads the mod. `tsconfig.json` extends the generated `.claude-plugin/types/`,
+  which is absent until a load. To check before that, run `npx -y -p typescript tsc --noEmit -p <scratch
+  folder>` with a tsconfig in a scratch folder outside the repo that lists the plugin-authoring skill's
+  bundled `claude-code.d.ts` under `files` and this folder's `hooks/*.ts`, `hooks/*.tsx` and
+  `types/index.d.ts` under `include`, with `strict`, `"jsx": "react"`, `"jsxFactory": "h"` and
+  `"jsxFragmentFactory": "Fragment"`.
