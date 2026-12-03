@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# An example launch hook for pw-board-popup. Copy it, make it yours, and point PW_BOARD_LAUNCH at the copy.
+#
+# The popup runs it as:  $PW_BOARD_LAUNCH <line> <cwd> <task-id>
+#   line     what the fresh session should run, e.g. `/ce-work GH-12-x, D3 — first read the tracker at …`
+#            or `/pw-status GH-12-x` for a reconcile
+#   cwd      the directory to start the session in
+#   task-id  the row id (D3, D1:B2, next-1), or `reconcile`
+#
+# This one opens a tmux window in cwd, named after the task, and starts the agent with the line.
+set -eu
+line=$1 cwd=$2 task=$3
+
+# Claude Code runs a leading `/skill <args>` in its first prompt as that skill, so the line can go straight in.
+tmux new-window -c "$cwd" -n "$task" claude "$line"

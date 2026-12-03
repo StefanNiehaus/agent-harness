@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# A project board picker for a tmux popup: fzf over `pw-board rows`, the glance as preview. An example extra;
+# nothing in the plugin depends on it. It reads only; dispatching is the launch hook's job.
+#
+#   pw-board-popup [--repo <dir>] [<project>]          open the picker (several projects: pick one first)
+#   pw-board-popup [--repo <dir>] dispatch <project> <id>   hand the row's line to the launch hook
+#   pw-board-popup [--repo <dir>] copy <project> <id>       copy the row's line
+#   pw-board-popup [--repo <dir>] reconcile <project>       hand `/pw-status <project>` to the launch hook
+#   pw-board-popup [--repo <dir>] brief <project> <id>      open the row's brief (glow for .md, else $PAGER)
+#   pw-board-popup [--repo <dir>] preview <project> <id>    the preview pane: the row's line, then the glance
+#   pw-board-popup [--repo <dir>] status                    one line for the newest project, for status-right
+#
+# In the picker: enter dispatch · ctrl-y copy · ctrl-o brief · ctrl-r reconcile.
+#
+# Launch hook: PW_BOARD_LAUNCH names an executable, run as `$PW_BOARD_LAUNCH <line> <cwd> <task-id>`. cwd is
+# --repo when given, else the current directory; task-id is the row id (D3, D1:B2, next-1) or `reconcile`.
+# With no hook set, dispatch copies the line instead. Copy uses the first of the tmux buffer, wl-copy, xclip
+# and pbcopy that is available, and always prints the line too.
+#
+# Needs bash, python3 (for the reader), fzf 0.38 or newer for the picker, and glow to read .md briefs.
+set -u
+
+self=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}")
+reader="$(dirname "$self")/../bin/pw-board"
+
+usage() { sed -n 's/^#   \(pw-board-popup .*\)/\1/p' "$self"; }
+die() { printf 'pw-board-popup: %s\n' "$1" >&2; exit "${2:-1}"; }
+# A popup closes as soon as its command exits, so on a terminal wait for a key before failing.
+fail() { [ -t 0 ] && read -rsn1 -p "press a key" </dev/tty; exit 1; }
+
+repo=()
+cwd=$PWD
+if [ "${1:-}" = --repo ]; then
+  [ $# -ge 2 ] || die "--repo needs a directory" 2
+  repo=(--repo "$2")
+  cwd=$2
+  shift 2
+fi
+
+board() { "$reader" ${repo[@]+"${repo[@]}"} "$@"; }
+
+# read_row <project> <id>: sets status, line and brief from the row, or dies when there is no such row.
+read_row() {
+  local row
+  row=$(board rows "$1" | awk -F'\t' -v id="$2" '$1 == id { print; exit }')
+  [ -n "$row" ] || die "no row $2 in $1" 2
+  # A tab is whitespace to read, which would merge empty columns; split on a unit separator instead.
+  IFS=$'\x1f' read -r _ _ _ status line brief _ <<<"${row//$'\t'/$'\x1f'}"
+}
+
+line_for() {
+  local status line brief candidates
+  read_row "$1" "$2"
+  case "$status" in
+    line) printf '%s\n' "$line" ;;
+    pick)
+      candidates=$(board line "$1" "$2")
+      if [ -t 0 ] && command -v fzf >/dev/null; then
+        printf '%s\n' "$candidates" | fzf --prompt "$2 skill> " --no-sort || return 1
+      else
+        printf '%s\n' "$candidates" >&2
+        die "$2 names no next skill; pick one of the lines above"
+      fi
+      ;;
+    *) die "$2 has no dispatch line" ;;
+  esac
+}
+
+# wl-copy and xclip stay running to serve the clipboard; their output goes nowhere so they never hold a
+# pipe or the popup open.
+copy() {
+  local via=""
+  if [ -n "${TMUX:-}" ] && command -v tmux >/dev/null; then
+    printf '%s' "$1" | tmux load-buffer -w - && via="tmux buffer"
+  elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null; then
+    printf '%s' "$1" | wl-copy >/dev/null 2>&1 && via=wl-copy
+  elif [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null; then
+    printf '%s' "$1" | xclip -selection clipboard >/dev/null 2>&1 && via=xclip
+  elif command -v pbcopy >/dev/null; then
+    printf '%s' "$1" | pbcopy && via=pbcopy
+  fi
+  printf '%s\n' "$1"
+  [ -n "$via" ] && echo "copied ($via)" >&2 || echo "no clipboard found; the line is above" >&2
+  return 0
+}
+
+launch() {
+  if [ -n "${PW_BOARD_LAUNCH:-}" ]; then
+    "$PW_BOARD_LAUNCH" "$1" "$cwd" "$2"
+  else
+    copy "$1"
+  fi
+}
+
+folder_of() {
+  local json
+  json=$(board json "$1") || return
+  printf '%s' "$json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["project"]["folder"])'
+}
+
+open_brief() {
+  local status line brief
+  read_row "$1" "$2"
+  [ -n "$brief" ] || die "$2 has no brief"
+  [ -f "$brief" ] || die "brief not found: $brief"
+  case "$brief" in
+    *.md) [ -t 1 ] && command -v glow >/dev/null && { glow -p "$brief"; return; } ;;
+  esac
+  "${PAGER:-less}" "$brief"
+}
+
+preview() {
+  local status line brief
+  read_row "$1" "$2"
+  case "$status" in
+    line) printf '%s\n' "$line" ;;
+    pick) echo "pick a skill on enter:"; board line "$1" "$2" 2>/dev/null | sed 's/^/  /' ;;
+    *) echo "no dispatch line" ;;
+  esac
+  [ -n "$brief" ] && echo "brief: $brief"
+  echo
+  board show "$1" --width "${FZF_PREVIEW_COLUMNS:-80}"
+}
+
+# status: the newest board-shaped project's root, chip tally and critical path. Prints nothing on any error,
+# so a tmux status line never shows one.
+status() {
+  local tracker
+  tracker=$(board projects 2>/dev/null | awk -F'\t' '$4 == "v1" { print $5; exit }')
+  [ -n "$tracker" ] || return 0
+  board json "$tracker" 2>/dev/null | python3 -c '
+import collections, json, sys
+d = json.load(sys.stdin)
+chips = collections.Counter(r["chip"] for r in d["board"]["rows"] if r["chip"])
+path = d["board"]["critical_path"] or ""
+out = d["project"]["root"] + " " + " ".join(c + str(n) for c, n in chips.items())
+print(out + (" · " + path if path else ""))
+' 2>/dev/null
+  return 0
+}
+
+pick_project() {
+  local projects
+  projects=$(board projects | awk -F'\t' '$4 == "v1"')
+  [ -n "$projects" ] || die "no project with a board here" 2
+  if [ "$(printf '%s\n' "$projects" | wc -l)" -eq 1 ]; then
+    printf '%s\n' "$projects" | cut -f1
+  else
+    printf '%s\n' "$projects" | fzf --delimiter '\t' --with-nth 1,3 --prompt 'project> ' | cut -f1
+  fi
+}
+
+picker() {
+  local project=${1:-} rows q p
+  [ -n "$project" ] || project=$(pick_project) || exit $?
+  [ -n "$project" ] || exit 0
+  rows=$(board rows "$project") || exit 2
+  command -v fzf >/dev/null || die "fzf is not installed" 2
+  q=$(printf '%q ' "$self" ${repo[@]+"${repo[@]}"})
+  p=$(printf '%q' "$project")
+  # Actions that may prompt (a skill pick, a pager) use become or execute: execute-silent gives them no terminal.
+  printf '%s\n' "$rows" | fzf --delimiter '\t' --with-nth 7 --no-sort --layout reverse \
+    --header 'enter dispatch · ctrl-y copy · ctrl-o brief · ctrl-r reconcile' \
+    --preview "$q preview $p {1}" --preview-window 'down,60%,wrap' \
+    --bind "enter:become($q dispatch $p {1})" \
+    --bind "ctrl-y:become($q copy $p {1})" \
+    --bind "ctrl-o:execute($q brief $p {1})" \
+    --bind "ctrl-r:become($q reconcile $p)"
+}
+
+case "${1:-}" in
+  dispatch | copy | brief | preview)
+    [ $# -eq 3 ] || die "$1 needs <project> <id>" 2
+    id=${3%$'\t'}
+    case "$1" in
+      dispatch) line=$(line_for "$2" "$id") || fail; launch "$line" "$id" ;;
+      copy) line=$(line_for "$2" "$id") || fail; copy "$line" ;;
+      brief) open_brief "$2" "$id" ;;
+      preview) preview "$2" "$id" ;;
+    esac
+    ;;
+  reconcile)
+    [ $# -eq 2 ] || die "reconcile needs <project>" 2
+    folder=$(folder_of "$2") || exit 2
+    launch "/pw-status $folder" reconcile
+    ;;
+  status) status ;;
+  -h | --help) usage ;;
+  -*) usage >&2; exit 2 ;;
+  *)
+    [ $# -le 1 ] || { usage >&2; exit 2; }
+    picker "${1:-}"
+    ;;
+esac

@@ -25,6 +25,27 @@ HTML in the desktop app, IDE or web. `brief_format: md` or `html` in the repo co
 [`docs/config.md`](docs/config.md)) pins the format either way; without the hook and a pinned value, briefs are
 markdown. Asking for a format always wins.
 
+## Extras: the board in a tmux popup
+
+[`extras/`](extras/) holds examples for reading the board between sessions, outside any agent. Nothing in the
+plugin depends on them; copy and change them freely. They need tmux, fzf 0.38 or newer and python3, and glow
+to read markdown briefs.
+
+- [`pw-board-popup`](extras/pw-board-popup) lists the project's rows through fzf, with the glance as preview.
+  `enter` dispatches the row's line, `ctrl-y` copies it, `ctrl-o` opens the row's brief, and `ctrl-r`
+  dispatches `/pw-status <project>` for a reconciled board. It reads only.
+- [`pw-board-launch.example`](extras/pw-board-launch.example) is a launch hook. Set `PW_BOARD_LAUNCH` to an
+  executable and the popup runs it as `$PW_BOARD_LAUNCH <line> <cwd> <task-id>`. With no hook set, dispatch
+  only copies the line (tmux buffer, wl-copy, xclip or pbcopy, whichever is there).
+- [`status-right.tmux.conf`](extras/status-right.tmux.conf) shows the newest project's board in the tmux
+  status line.
+
+Open the popup on a key from `~/.tmux.conf`, starting in the pane's directory:
+
+```tmux
+bind-key B display-popup -E -w 90% -h 80% -d "#{pane_current_path}" /path/to/agent-harness/plugins/project-workflow/extras/pw-board-popup
+```
+
 ## Using it day to day
 
 1. **Open a project** from its root ticket: `/pw-open GH-12`. You get `scratch/GH-12-<short-name>/` with a
