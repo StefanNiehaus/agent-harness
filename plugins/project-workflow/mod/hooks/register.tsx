@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderSurface, Register } from 'claude-code'
 
 import type { BoardSlot, BoardState, Chip, Project, ReaderBoard, Repo } from '../types'
-import { interpret, join, readerPath } from './reader'
+import { clipBrief } from './brief'
+import { failed, interpret, join, messageOf, readerPath } from './reader'
 import type { ReaderRun } from './reader'
 
 const PANE = 'pw-board'
@@ -77,7 +78,7 @@ const runReader = async ($: EngineInterface, dir: string): Promise<BoardState> =
     .then(r => ({ kind: 'ran' as const, exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr }))
     .catch((error: unknown) => ({
       kind: 'rejected' as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: messageOf(error),
       elapsedMs: Date.now() - started,
       timeoutMs: READER_TIMEOUT_MS,
     }))
@@ -143,7 +144,7 @@ const refresh = async ($: EngineInterface, isForced = false): Promise<void> => {
   if (inFlight && !isForced) return inFlight
   while (inFlight) await inFlight
   const run = look($, isForced)
-    .catch(() => undefined)
+    .catch((error: unknown) => showFailure($, error).catch(() => undefined))
     .finally(() => {
       if (inFlight === run) inFlight = null
     })
@@ -155,6 +156,14 @@ const current = async ($: EngineInterface): Promise<Project | null> => {
   const list = await read($, projects)
   const pick = await read($, selected)
   return list.find(p => p.dir === pick) ?? list[0] ?? null
+}
+
+/** An empty signature makes the next poll look again. */
+const showFailure = async ($: EngineInterface, error: unknown) => {
+  const project = await current($)
+  if (!project) return
+  const next: BoardSlot = { dir: project.dir, signature: '', state: failed(error) }
+  await update($, boardSlot, () => next)
 }
 
 const stateOf = async ($: EngineInterface, project: Project): Promise<BoardState | null> => {
@@ -262,16 +271,18 @@ export const register: Register = on => {
             </Text>
           </Box>
           <Box flexDirection="column">
-            <Text>For example, for GitHub issue 12:</Text>
-            <Code source="/pw-open GH-12" />
-            <Text dimColor>{'This creates scratch/GH-12-<short-name>/ with its tracker, and the board shows it here.'}</Text>
+            <Text>Run /pw-open and describe in brief what you want to accomplish, or your problem:</Text>
+            <Code source="/pw-open add offline sync to the mobile app" />
+            <Text dimColor>
+              {'It cuts the root ticket for you (say GH-12), creates scratch/GH-12-<short-name>/ with its tracker, and the board shows it here.'}
+            </Text>
           </Box>
           <Box flexDirection="row">
             <Button
               key="start"
               label="Start a project"
               variant="primary"
-              onPress={() => void $.prompt.fill({ text: '/pw-open ' })}
+              onPress={() => fillLine($, '/pw-open ')}
             />
           </Box>
           <Box flexDirection="column">
@@ -446,7 +457,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: BRIEF_PANE }, async ($, e) => {
-    const { Box, Text, Markdown } = $.ui.resolve(e)
+    const { Box, Text, Button, Markdown } = $.ui.resolve(e)
     const path = await read($, brief)
     const text = path ? await readOr($, path, '') : ''
     if (!path || text === '') {
@@ -456,10 +467,20 @@ export const register: Register = on => {
         </Box>
       )
     }
+    const shown = clipBrief(text)
     return (
       <Box flexDirection="column" gap={1}>
         <Text dimColor>{path}</Text>
-        <Markdown text={text.slice(0, 90000)} />
+        {shown.isCut && (
+          <Box flexDirection="row" gap={1} alignItems="center">
+            <Text color="warning">
+              Showing the first {shown.text.length.toLocaleString('en-US')} of {text.length.toLocaleString('en-US')}{' '}
+              characters.
+            </Text>
+            <Button key="open-whole" label="Open file" variant="secondary" onPress={() => openFile($, path)} />
+          </Box>
+        )}
+        <Markdown text={shown.text} />
       </Box>
     )
   })

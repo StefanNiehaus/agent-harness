@@ -39,3 +39,10 @@ export const interpret = (run: ReaderRun, reader: string): BoardState => {
   const stderr = run.stderr.trim()
   return { kind: 'error', message: stderr || `the reader exited ${run.exitCode}` }
 }
+
+export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+export const failed = (error: unknown): BoardState => ({
+  kind: 'error',
+  message: `the board refresh failed: ${messageOf(error)}`,
+})

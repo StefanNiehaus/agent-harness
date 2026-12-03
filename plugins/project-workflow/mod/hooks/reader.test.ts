@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { interpret, readerPath } from './reader'
+import { failed, interpret, readerPath } from './reader'
 
 const READER = '/clone/plugins/project-workflow/bin/pw-board'
 
@@ -72,4 +72,10 @@ test('any other exit carries the reader stderr', async () => {
   const state = interpret(ran(2, '', 'no project matches GH-77'), READER)
   expect(state.kind).toBe('error')
   expect(state.kind === 'error' && state.message).toContain('no project matches GH-77')
+})
+
+test('a refresh that throws becomes an error that carries the message', async () => {
+  const state = failed(new Error('boom'))
+  expect(state.kind).toBe('error')
+  expect(state.kind === 'error' && state.message).toContain('boom')
 })
