@@ -158,6 +158,7 @@ picker() {
   command -v fzf >/dev/null || die "fzf is not installed" 2
   q=$(printf '%q ' "$self" ${repo[@]+"${repo[@]}"})
   p=$(printf '%q' "$project")
+  # Actions that may prompt (a skill pick, a pager) use become or execute: execute-silent gives them no terminal.
   printf '%s\n' "$rows" | fzf --delimiter '\t' --with-nth 7 --no-sort --layout reverse \
     --header 'enter dispatch · ctrl-y copy · ctrl-o brief · ctrl-r reconcile' \
     --preview "$q preview $p {1}" --preview-window 'down,60%,wrap' \

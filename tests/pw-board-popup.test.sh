@@ -36,6 +36,17 @@ out=$(cd "$work" && "$popup" dispatch "$fx" D3 2>/dev/null)
 check "with no hook, dispatch prints the line" "$out" "$line"
 check "with no hook, dispatch copies the line" "$(cat "$work/copied" 2>/dev/null)" "$line"
 
+# wl-copy and xclip leave a child serving the clipboard. A fake that does the same and writes to its stdout
+# later shows whether copy hands it the caller's pipe, which would hang $(...) and a display-popup -E.
+for tool in wl-copy xclip; do
+  printf '#!/bin/sh\ncat > /dev/null\n(sleep 1; echo leaked) &\n' > "$bin/$tool"
+  chmod +x "$bin/$tool"
+done
+out=$(WAYLAND_DISPLAY=w "$popup" copy "$fx" D3 2>/dev/null)
+check "copy never hands wl-copy its stdout" "$out" "$line"
+out=$(DISPLAY=:0 "$popup" copy "$fx" D3 2>/dev/null)
+check "copy never hands xclip its stdout" "$out" "$line"
+
 (cd "$work" && PW_BOARD_LAUNCH="$bin/hook" "$popup" dispatch "$fx" D3 >/dev/null 2>&1)
 check "the hook gets the line, the working directory and the task id" "$(cat "$work/hooked" 2>/dev/null)" \
   "$line"$'\n'"$work"$'\n'"D3"
