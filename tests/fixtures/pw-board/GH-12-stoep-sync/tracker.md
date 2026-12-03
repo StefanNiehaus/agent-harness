@@ -53,6 +53,7 @@ Decided entries → `archive/decisions.md` once amended into their owning surfac
 - **Merge strategy for D1 — open (owner, gates `D1`):** last-write-wins or field merge → `briefs/d1-merge-strategy.md`.
 - **Archive format for D6 — open (owner, gates `D6`):** zip or tar → `briefs/d6-archive-format.html`.
 - ~~**Retry budget — decided:** three tries → `briefs/d1-retry.md`.~~
+- **Clock source for D5 — open (owner):** wall clock or monotonic.
 
 ---
 

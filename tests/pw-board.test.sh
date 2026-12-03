@@ -53,6 +53,7 @@ grep -qF "'..', 'bin', 'pw-board'" "$plugin/mod/hooks/reader.ts" && ok "the mod 
 out=$("$reader" line "$fx" D3); rc=$?
 check "a row naming its skill exits 0" "$rc" 0
 check "a row naming its skill gets the rules-doc line, keyed by folder name" "$out" "$(line_for /ce-work D3)"
+check "a tracker.md path resolves to its project folder" "$("$reader" line "$tracker" D3)" "$(line_for /ce-work D3)"
 
 for id in D4 D1:B1 D2; do
   out=$("$reader" line "$fx" "$id" 2>/dev/null); rc=$?
@@ -96,7 +97,7 @@ check "the queue lists handles in order, skipping placeholders and comments" \
 check "verified date and age" "$(printf '%s\n' "$json" | jq_ "d['board']['verified'], d['board']['verified_age_days']")" "2026-11-22 4"
 check "a Next-actions item naming no skill has no line" \
   "$(printf '%s\n' "$json" | jq_ "d['board']['next_actions'][1]['line']")" None
-check "open decisions skip the struck one" "$(printf '%s\n' "$json" | jq_ "len(d['board']['decisions'])")" 2
+check "open decisions skip the struck one" "$(printf '%s\n' "$json" | jq_ "len(d['board']['decisions'])")" 3
 check "a .md brief resolves to an absolute path that exists" \
   "$(printf '%s\n' "$json" | jq_ "d['board']['decisions'][0]['brief_path'], d['board']['decisions'][0]['exists']")" \
   "$fx/briefs/d1-merge-strategy.md True"
@@ -129,6 +130,8 @@ has "the glance shows the second next action" "$glance" "D1:B3 — start once B2
 has "the glance shows the Queue count" "$glance" "2 waiting: retry-backoff, export-csv"
 has "the glance shows the .md brief" "$glance" "→ briefs/d1-merge-strategy.md"
 has "the glance shows the .html brief" "$glance" "→ briefs/d6-archive-format.html"
+check "a decision with no brief shows no pointer" \
+  "$(printf '%s\n' "$glance" | grep -F 'Clock source' | sed 's/^ *//')" "Clock source for D5: wall clock or monotonic"
 check "D3 ends with its skill" "$(printf '%s\n' "$glance" | grep ' D3 ' | grep -c '/ce-work$')" 1
 check "D1:B3 ends with ?" "$(printf '%s\n' "$glance" | grep ' D1:B3 ' | grep -c '?$')" 1
 check "D4 has no skill marker" "$(printf '%s\n' "$glance" | grep ' D4 ' | grep -cE '(/[a-z-]+|\?)$')" 0
@@ -174,6 +177,18 @@ has "json on an old-shape tracker gives a reason" "$(printf '%s\n' "$out" | jq_ 
 err=$("$reader" line "$old" D1 2>&1 >/dev/null); rc=$?
 check "line on an old-shape tracker exits 1" "$rc" 1
 has "line on an old-shape tracker says why" "$err" "/pw-land old-shape close"
+for cmd in show rows; do
+  out=$("$reader" "$cmd" "$old" 2>"$work/err"); rc=$?
+  check "$cmd on an old-shape tracker exits 1 with the close pointer and no board" \
+    "$rc|$out|$(grep -c '/pw-land old-shape close' "$work/err")" "1||1"
+done
+
+# ---- bad arguments ----
+for args in "bogus" "show $fx --width" "show $fx --width abc"; do
+  "$reader" $args >/dev/null 2>"$work/err"; rc=$?
+  check "'${args/$fx/<project>}' exits 2 with a message and no traceback" \
+    "$rc $([ -s "$work/err" ] && echo said) $(grep -c Traceback "$work/err")" "2 said 0"
+done
 
 # ---- project resolution through the main checkout ----
 repo=$(new_temp)
