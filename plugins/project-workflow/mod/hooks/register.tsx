@@ -141,7 +141,7 @@ let inFlight: Promise<void> | null = null
 /** One look at a time: a poll during a run is dropped, a forced look waits for the run and then goes. */
 const refresh = async ($: EngineInterface, isForced = false): Promise<void> => {
   if (inFlight && !isForced) return inFlight
-  if (inFlight) await inFlight
+  while (inFlight) await inFlight
   const run = look($, isForced)
     .catch(() => undefined)
     .finally(() => {
