@@ -64,6 +64,9 @@ check "a row with no skill in its clause exits 3" "$rc" 3
 check "a sub-deliverable offers its parent's recipe: Entry, /ce-work, Exit" "$out" \
   "$(for s in /ce-brainstorm /ce-plan /ce-work /ce-compound; do line_for "$s" D1:B3; done)"
 
+check "line next gives the first Next-actions item's skill the rules-doc line" "$("$reader" line "$fx" next)" \
+  "$(line_for /ce-work next)"
+
 out=$("$reader" line "$fx" retry-backoff 2>/dev/null); rc=$?
 check "a Queue handle gets no line (exit 4)" "$rc" 4
 "$reader" line "$fx" D99 >/dev/null 2>&1
@@ -85,6 +88,8 @@ check "rows keep board order with sub-deliverables under their parent" \
 check "the queue lists handles in order, skipping placeholders and comments" \
   "$(printf '%s\n' "$json" | jq_ "','.join(d['board']['queue']['handles'])")" "retry-backoff,export-csv"
 check "verified date and age" "$(printf '%s\n' "$json" | jq_ "d['board']['verified'], d['board']['verified_age_days']")" "2026-11-22 4"
+check "a Next-actions item naming no skill has no line" \
+  "$(printf '%s\n' "$json" | jq_ "d['board']['next_actions'][1]['line']")" None
 check "open decisions skip the struck one" "$(printf '%s\n' "$json" | jq_ "len(d['board']['decisions'])")" 2
 check "a .md brief resolves to an absolute path that exists" \
   "$(printf '%s\n' "$json" | jq_ "d['board']['decisions'][0]['brief_path'], d['board']['decisions'][0]['exists']")" \
@@ -121,7 +126,7 @@ check "D1:B3 ends with ?" "$(printf '%s\n' "$glance" | grep ' D1:B3 ' | grep -c 
 check "D4 has no skill marker" "$(printf '%s\n' "$glance" | grep ' D4 ' | grep -cE '(/[a-z-]+|\?)$')" 0
 
 narrow=$("$reader" show "$fx" --width 80)
-widest=$(printf '%s\n' "$narrow" | python3 -c '
+widest=$(printf '%s\n' "$narrow" | grep -v 'first read the tracker at' | python3 -c '
 import sys, unicodedata
 def w(s):
     return sum(0 if unicodedata.combining(c) or "︀" <= c <= "️" else

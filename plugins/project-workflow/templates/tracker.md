@@ -55,7 +55,8 @@ One row per ladder; steps and their bridges live in the ladder file (from the pl
 
 ## Next actions
 
-Dispatch each item with the formula in the rules doc; its bridge below is the context.
+Dispatch each item with the formula in the rules doc; its bridge below is the context. An item that names its
+next skill in backticks gets a derived line with task id `next`.
 
 1. **<D1 / CB3 / Queue handle> — <imperative next step>.**
 

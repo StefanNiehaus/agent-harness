@@ -4,7 +4,8 @@
 #   pw-board projects                     TSV: folder, root, title, shape (v1|old), tracker path; newest first
 #   pw-board show [<project>] [--width N] the glance: rows, critical path, next actions, Queue, open decisions
 #   pw-board rows [<project>]             TSV: id, kind, chip, status (line|pick|none), line, brief path, label
-#   pw-board line <project> <id>          the dispatch line for one row (D3, D1:B2)
+#   pw-board line <project> <id>          the dispatch line for one row (D3, D1:B2), or `next`: the first
+#                                         Next-actions item that names a skill in backticks
 #   pw-board json [<project>]             the whole board as JSON ("schema": "pw-board/1")
 #
 #   --repo <dir>   find projects through this repo's main checkout instead of the current directory's
@@ -13,7 +14,8 @@
 # exactly one in the repo, that one is used. The board is the raw file state, not reconciled against tickets.
 # Exit codes: 0 ok · 1 old-shape tracker, no board · 2 usage or no single matching project ·
 # 3 `line` on a row whose next skill must be picked (one candidate line per skill on stdout) ·
-# 4 `line` on a row with no dispatch line (done, folded, cancelled, or a Queue handle).
+# 4 `line` on a row with no dispatch line (done, folded, cancelled, or a Queue handle), or `next` when no
+# Next-actions item names a skill.
 import datetime
 import json
 import os
@@ -259,10 +261,14 @@ def today():
     return datetime.date.fromisoformat(pinned) if pinned else datetime.date.today()
 
 
+def dispatch_line(skill, project_name, task_id, tracker):
+    return f"{skill} {project_name}, {task_id} — first read the tracker at {tracker}"
+
+
 def dispatch(row, project_name, tracker, recipe):
     """Status, skill, line and pick choices for one row, from its chip and State clause only."""
     def line(skill):
-        return f"{skill} {project_name}, {row['id']} — first read the tracker at {tracker}"
+        return dispatch_line(skill, project_name, row["id"], tracker)
 
     if row["chip"] in NO_LINE_CHIPS:
         return {"status": "none", "skill": None, "line": None, "choices": [], "choice_lines": []}
@@ -316,8 +322,12 @@ def load(folder):
     for row in rows:
         row["clause"] = plain(row["clause"])
     handles = queue(folder)
-    next_actions = [plain(m.group(1)).rstrip(".")
-                    for m in (re.match(r"^\d+\.\s+(.*)$", l) for l in section(lines, "Next actions")) if m]
+    next_actions = []
+    for m in (re.match(r"^\d+\.\s+(.*)$", l) for l in section(lines, "Next actions")):
+        if m:
+            skill = next(iter(skills_in(m.group(1))), None)
+            next_actions.append({"text": plain(m.group(1)).rstrip("."), "skill": skill,
+                                 "line": dispatch_line(skill, name, "next", tracker) if skill else None})
     return {"schema": SCHEMA, "project": project, "raw": True, "board": {
         "verified": verified.group(1) if verified else None,
         "verified_age_days": age,
@@ -348,11 +358,14 @@ def row_text(row):
 
 
 def items(data):
-    """Every selectable item: board rows, then Queue handles, then open decisions."""
+    """Every selectable item: board rows, then next actions, then Queue handles, then open decisions."""
     board = data["board"]
     for row in board["rows"]:
         yield {"id": row["id"], "kind": row["kind"], "chip": row["chip"], "status": row["status"],
                "line": row["line"] or "", "brief": "", "label": f"{row_text(row).strip()}  {marker(row)}".rstrip()}
+    for n, action in enumerate(board["next_actions"], 1):
+        yield {"id": f"next-{n}", "kind": "next", "chip": "", "status": "line" if action["line"] else "none",
+               "line": action["line"] or "", "brief": "", "label": f"next  {action['text']}"}
     for handle in board["queue"]["handles"]:
         yield {"id": handle, "kind": "queue", "chip": "", "status": "none", "line": "", "brief": "",
                "label": f"queued  {handle}"}
@@ -380,7 +393,9 @@ def show(data, width):
         out.append(spread(row_text(row), marker(row), width))
     label = "Next      "
     for n, action in enumerate(b["next_actions"], 1):
-        out.append(cut(f"{label}{n}. {action}", width))
+        out.append(cut(f"{label}{n}. {action['text']}", width))
+        if action["line"]:
+            out.append(" " * 13 + action["line"])  # in full, never cut: it is there to be copied
         label = " " * 10
     q = b["queue"]
     if q["count"]:
@@ -456,6 +471,11 @@ def main(argv):
     elif cmd == "rows":
         for item in items(data):
             print("\t".join(tsv(item[k]) for k in ("id", "kind", "chip", "status", "line", "brief", "label")))
+    elif cmd == "line" and rest[1].lower() == "next":
+        line = next((a["line"] for a in data["board"]["next_actions"] if a["line"]), None)
+        if line is None:
+            raise Exit(4, "no Next-actions item names a skill in backticks: no dispatch line")
+        print(line)
     elif cmd == "line":
         row = find_row(data, rest[1])
         if row["status"] == "line":
