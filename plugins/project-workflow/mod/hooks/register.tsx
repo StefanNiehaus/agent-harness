@@ -3,7 +3,7 @@ import type { EngineInterface, RenderSurface, Register } from 'claude-code'
 
 import type { BoardSlot, BoardState, Chip, Project, ReaderBoard, Repo } from '../types'
 import { clipBrief } from './brief'
-import { failed, interpret, join, readerPath } from './reader'
+import { failed, interpret, join, messageOf, readerPath } from './reader'
 import type { ReaderRun } from './reader'
 
 const PANE = 'pw-board'
@@ -78,7 +78,7 @@ const runReader = async ($: EngineInterface, dir: string): Promise<BoardState> =
     .then(r => ({ kind: 'ran' as const, exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr }))
     .catch((error: unknown) => ({
       kind: 'rejected' as const,
-      message: error instanceof Error ? error.message : String(error),
+      message: messageOf(error),
       elapsedMs: Date.now() - started,
       timeoutMs: READER_TIMEOUT_MS,
     }))
