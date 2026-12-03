@@ -33,6 +33,12 @@ Columns: Entry = the recipe up to /ce-plan. | D9 | <KEY> | guidance | `/ce-plan`
 
 **Project-level tickets** (not deliverables): GH-12 — root.
 
+## Messages
+
+- 2026-11-12 D2→~~D3~~: queue schema settled → docs/plans/y.md
+- ~~2026-11-10 D1→D3: cache API ready~~
+- 2026-11-19 D1→~~D2~~,D3: pull loop folded into B2
+
 ## Next actions
 
 Dispatch each item with the formula in the rules doc; its bridge below is the context.
