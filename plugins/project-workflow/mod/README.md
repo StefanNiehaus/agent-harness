@@ -6,13 +6,16 @@ skills write the tracker, and the board shows it. Nothing in the skills depends 
 - **Board pane** (`/pw-board`): the project's title and root, when the tracker was last verified and edited,
   each deliverable and sub-deliverable with its plain-English outcome, state chip and clause, then the critical
   path, every next action, the Queue and unread Messages. A "Needs you" box lists open decisions: **View** opens a
-  `.md` brief in a pane beside the chat, **Open** opens a `.html` brief in your default app, and a brief that is
+  `.md` brief in a pane beside the chat (a brief over 90,000 characters shows its start with a notice and an
+  **Open file** button for the whole file), **Open** opens a `.html` brief in your default app, and a brief that is
   not on disk shows "(missing)". **Reconcile** runs `/pw-status <project>` (read-only); **Sweep** runs
   `/pw-status <project> sweep` (may write). With several projects, a picker chooses one.
 - **Dispatch lines:** a row or next action that names its next skill shows its start line with **Copy** (where
   the app cannot reach a clipboard, a notice shows the line to copy by hand) and **Fill** (puts the line in this
   session's prompt at the cursor, keeping what you had typed). A row whose next skill is yours to pick offers one
   line per candidate skill; picking one copies it.
+- **No project yet:** the pane shows how to start one; **Start a project** puts `/pw-open ` in the prompt at the
+  cursor, as Fill does.
 - **Band above the prompt:** the active project's chips, open decisions and unread messages, with Board and
   Hide buttons. It hides itself when the repo has no project.
 - **Brief card:** when `/pw-brief` writes `scratch/<project>/briefs/<id>-<topic>.md` or `.html`, a card under
@@ -25,7 +28,8 @@ changes (checked every 4 seconds and after each turn). An old-shape tracker gets
 `/pw-land <project> close` instead of a board.
 
 **Needs `python3` on `PATH`** and the reader beside this folder at `../bin/pw-board`, as it is in a clone.
-Without either, or when the reader times out or fails, the pane says which instead of drawing a board.
+Without either, or when the reader times out or fails, or the refresh itself fails, the pane says which instead
+of drawing a board, and tries again on the next check.
 
 ## Install
 
@@ -49,7 +53,7 @@ Claude Code writes generated type files into `.claude-plugin/types/` when it loa
   into a board, an old-shape notice or an error.
 - `claude plugin validate <this folder>` checks the manifest and lists the hooks; it fails nothing in the
   module's code. `claude plugin test <this folder>` runs only the `*.test.ts` files (`hooks/reader.test.ts`,
-  how a reader run is read). `tests/run` checks that the reader is where the mod looks for it.
+  how a reader run or a failed refresh is read, and `hooks/brief.test.ts`, how a long brief is cut). `tests/run` checks that the reader is where the mod looks for it.
 - None of these type-checks the module, so a misused mod API (a wrong prop, argument or mode) passes all three
   and fails only when Claude Code loads the mod. `tsconfig.json` extends the generated `.claude-plugin/types/`,
   which is absent until a load. To check before that, run `npx -y -p typescript tsc --noEmit -p <scratch

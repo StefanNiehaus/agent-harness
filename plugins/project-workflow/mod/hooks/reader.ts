@@ -39,3 +39,9 @@ export const interpret = (run: ReaderRun, reader: string): BoardState => {
   const stderr = run.stderr.trim()
   return { kind: 'error', message: stderr || `the reader exited ${run.exitCode}` }
 }
+
+/** A look at the board that threw: shown as an error so the pane does not wait forever. */
+export const failed = (error: unknown): BoardState => ({
+  kind: 'error',
+  message: `the board refresh failed: ${error instanceof Error ? error.message : String(error)}`,
+})
