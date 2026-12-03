@@ -43,6 +43,12 @@ PY
 )
 check "the reader imports only the standard library" "$third" "stdlib only"
 
+# ---- the board mod finds the reader beside it ----
+[ -f "$plugin/mod/../bin/pw-board" ] && ok "the reader sits where the mod looks for it" \
+  || not_ok "the reader sits where the mod looks for it"
+grep -qF "'..', 'bin', 'pw-board'" "$plugin/mod/hooks/reader.ts" && ok "the mod looks for the reader at ../bin/pw-board" \
+  || not_ok "the mod looks for the reader at ../bin/pw-board"
+
 # ---- dispatch lines ----
 out=$("$reader" line "$fx" D3); rc=$?
 check "a row naming its skill exits 0" "$rc" 0
