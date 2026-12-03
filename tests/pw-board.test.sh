@@ -43,6 +43,12 @@ PY
 )
 check "the reader imports only the standard library" "$third" "stdlib only"
 
+# ---- the board mod finds the reader beside it ----
+[ -f "$plugin/mod/../bin/pw-board" ] && ok "the reader sits where the mod looks for it" \
+  || not_ok "the reader sits where the mod looks for it"
+grep -qF "'..', 'bin', 'pw-board'" "$plugin/mod/hooks/reader.ts" && ok "the mod looks for the reader at ../bin/pw-board" \
+  || not_ok "the mod looks for the reader at ../bin/pw-board"
+
 # ---- dispatch lines ----
 out=$("$reader" line "$fx" D3); rc=$?
 check "a row naming its skill exits 0" "$rc" 0
@@ -97,6 +103,8 @@ check "a .md brief resolves to an absolute path that exists" \
 check "a legacy .html brief resolves, flagged missing" \
   "$(printf '%s\n' "$json" | jq_ "d['board']['decisions'][1]['brief_path'], d['board']['decisions'][1]['exists']")" \
   "$fx/briefs/d6-archive-format.html False"
+check "a message stays unread while any recipient is unstruck; struck ones and struck lines are read" \
+  "$(printf '%s\n' "$json" | jq_ "json.dumps(d['board']['messages'], sort_keys=True)")" '{"oldest": "2026-11-19", "unread": 1}'
 
 # ---- rows ----
 rows=$("$reader" rows "$fx")

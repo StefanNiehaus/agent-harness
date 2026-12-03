@@ -247,6 +247,20 @@ def decisions(lines, folder):
     return out
 
 
+def messages(lines):
+    unread, dates = 0, []
+    for line in section(lines, "Messages"):
+        if not line.startswith("- ") or line.startswith("- ~~"):
+            continue
+        to = line.split("→", 1)[1].split(":", 1)[0] if "→" in line else ""
+        if any(not re.fullmatch(r"~~.*~~", r.strip()) for r in to.split(",") if r.strip()):
+            unread += 1
+            date = re.match(r"^- (\d{4}-\d{2}-\d{2})", line)
+            if date:
+                dates.append(date.group(1))
+    return {"unread": unread, "oldest": min(dates) if dates else None}
+
+
 def queue(folder):
     path = os.path.join(folder, "decomposition.md")
     if not os.path.isfile(path):
@@ -336,6 +350,7 @@ def load(folder):
         "next_actions": next_actions,
         "queue": {"count": len(handles), "handles": handles},
         "decisions": decisions(lines, folder),
+        "messages": messages(lines),
     }}
 
 
