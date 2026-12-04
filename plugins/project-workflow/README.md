@@ -13,8 +13,9 @@ work, and four skills keep it honest against your ticket tracker.
 | `/pw-land <project> <task-id>` | Lands a merged deliverable: flips its row, walks its ticket, cleans up its worktree. `/pw-land <project> close` closes and archives the project. |
 | `/pw-brief <project> <id> <topic>` | Writes a decision brief for the project owner: markdown that reads in the terminal, or a self-contained HTML page outside one. Asking for a format wins. |
 
-The rules every thread follows are in [`docs/project-workflow.md`](docs/project-workflow.md). Nothing injects
-them into a session: each skill reads them when it starts, and every tracker file's header carries their path.
+The rules every thread follows are in [`docs/project-workflow.md`](docs/project-workflow.md). Nothing depends on
+injecting them into a session: each skill reads them when it starts, and every tracker file's header carries their
+path.
 
 **Optional, Claude Code only:** the [`pw-board` mod](mod/) shows a project's tracker beside the chat as a board,
 with a one-line summary above the prompt and a card under each brief. The skills work without it.
@@ -23,7 +24,9 @@ with a one-line summary above the prompt and a card under each brief. The skills
 its session-start hook tells `/pw-brief` whether the session is a terminal one: markdown in a terminal or tmux,
 HTML in the desktop app, IDE or web. `brief_format: md` or `html` in the repo config (see
 [`docs/config.md`](docs/config.md)) pins the format either way; without the hook and a pinned value, briefs are
-markdown. Asking for a format always wins.
+markdown. Asking for a format always wins. A second hook, at session start and subagent start, points the thread
+at the rules doc and the repo's newest trackers, but only in a repo that has opted in and holds a project; nothing
+depends on it.
 
 ## Extras: the board in a tmux popup
 

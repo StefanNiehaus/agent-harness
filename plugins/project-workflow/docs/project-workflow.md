@@ -1,7 +1,8 @@
 # Project workflow — rules
 
-The plugin's only rules doc. Nothing injects it: each `pw-*` skill reads it when it starts, and a thread
-dispatched from a tracker finds it through the `Rules:` line in the tracker header. Procedures live in the
+The plugin's only rules doc. Nothing depends on injecting it: each `pw-*` skill reads it when it starts, a thread
+dispatched from a tracker finds it through the `Rules:` line in the tracker header, and an optional extra may
+point sessions to it. Procedures live in the
 `pw-*` skills (index at the end); templates in `../templates/` (`tracker.md`, `decomposition.md`,
 `ladder.md`); ticket-tracker steps in `../trackers/` (one op sheet per tracker).
 
@@ -83,6 +84,10 @@ a Queue line in `decomposition.md`; a small one-PR fix that fits nothing → a l
 a `future-`/`findings-` note plus one pointer line; out of scope → Not in this project or Dropped with its reason.
 Nothing accumulates in the tracker's hot path.
 
+**Closing a design conversation.** Once the owner has settled what they wanted settled, the decision goes to
+`archive/decisions.md` and its owning surface, anything found but not done is routed as above, and the bridge
+takes the remaining scope. Then give the dispatch line and stop.
+
 ## Dispatch and threads
 
 Dispatch in a fresh session with a ≤2-line pointer, never a hand-off prompt:
@@ -116,6 +121,22 @@ configured tracker's sheet spells them out. Who closes a ticket is the repo's `d
 (the default) an agent advances and comments but never closes a ticket or moves it to done, and a PR body
 references its ticket without a closing keyword; with `done: agent` the PR body may close it and `/pw-land` may
 close it. An obsolete ticket is always cancelled through the sheet's `cancel` op (won't do), never closed as done.
+
+## Owning the code
+
+The agent driving project work owns the code and the system; it is not a guest in them. Before changing a
+component, learn its intent: its component doc, the repo's concepts glossary, the project's end state in
+`decomposition.md`. Judge the code against that intent, not against how it happens to look. Older code bases
+carry oddities: misplaced logic, names that mislead, files and folders that do not match the system's parts,
+interfaces wider than their use. Reorganising them is the agent's call, and so is a functional change that
+clearly follows from a component's intent; the PR body names each one.
+
+Drive a deliverable through its recipe, with `/lfg` where the recipe leaves the route open. Where an interface or
+a component's organisation has more than one sensible shape, settle it with `/ce-bakeoff` (or `/ce-pov` on a
+supplied set) in a subagent and pick the simplest winner yourself. Stop only for a change to what an external
+consumer receives that the owner did not ask for, or for one that would undo a settled decision. The tracker's
+order and invariants and the bridge's scope fence still bound the work: a reorganisation rides the deliverable it
+simplifies, never a PR of its own.
 
 ## Skills
 

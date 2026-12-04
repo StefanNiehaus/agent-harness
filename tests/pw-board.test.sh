@@ -230,4 +230,15 @@ done
 check "every subcommand runs against a read-only copy" "$fails" 0
 check "the folder is unchanged after every subcommand" "$(sums)" "$before"
 
+# ---- any tracker's name may stand before "verified" ----
+named=$(new_temp)/GH-12-stoep-sync
+cp -R "$fixtures/GH-12-stoep-sync" "$named"
+python3 - "$named/tracker.md" <<'PY2'
+import sys
+p = sys.argv[1]
+text = open(p).read().replace("Tracker verified", "Jira verified")
+open(p, "w").write(text)
+PY2
+check "a Jira verified line gives the verified date" "$("$reader" json "$named" | jq_ "d['board']['verified']")" 2026-11-22
+
 [ "$bad" -eq 0 ]
