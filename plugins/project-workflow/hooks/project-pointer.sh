@@ -5,9 +5,6 @@
 # skills read the rules themselves and every tracker header carries their path. Writes nothing, always exits 0.
 set -u
 
-src="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
-plugin="$(cd -P "$(dirname "$src")/.." 2>/dev/null && pwd -P)" || exit 0
-
 # The payload names the event and the session's cwd; without python3, fall back to the process cwd.
 payload=""
 [ -t 0 ] || payload="$(cat)"
@@ -22,17 +19,20 @@ except ValueError:
     d = {}
 print(d.get("hook_event_name") or "")
 print(d.get("cwd") or "")' 2>/dev/null)"
-  event="$(printf '%s\n' "$fields" | sed -n 1p)"
-  given="$(printf '%s\n' "$fields" | sed -n 2p)"
+  { IFS= read -r event; IFS= read -r given; } <<<"$fields"
   [ -n "$given" ] && cwd="$given"
 fi
 
-# The main checkout is the first entry git lists, whichever worktree the session runs in.
+# The main checkout is the first entry git lists, whichever worktree the session runs in. This lookup and the
+# newest-first tracker list mirror bin/pw-board's.
 main="$(git -C "$cwd" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
 [ -n "$main" ] || exit 0
 [ -f "$main/.project-workflow.yml" ] || [ -f "$main/.project-workflow.local.yml" ] || exit 0
 trackers="$(ls -t "$main"/scratch/*/tracker.md 2>/dev/null | head -n 3 | awk 'NR > 1 { printf " · " } { printf "%s", $0 }')"
 [ -n "$trackers" ] || exit 0
+
+src="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+plugin="$(cd -P "$(dirname "$src")/.." 2>/dev/null && pwd -P)" || exit 0
 
 text="project-workflow: read the rules at $plugin/docs/project-workflow.md before project work. Trackers: $trackers. Write repo files on a git worktree at .worktrees/<branch>; the main checkout holds only scratch/."
 
