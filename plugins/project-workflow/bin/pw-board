@@ -318,7 +318,7 @@ def load(folder):
         return {"schema": SCHEMA, "project": project, "board": None, "reason": reason}
 
     lines = text.splitlines()
-    verified = re.search(r"Tracker verified (\d{4}-\d{2}-\d{2})", text)
+    verified = re.search(r"\b\w+ verified (\d{4}-\d{2}-\d{2})", text)  # Tracker, Jira, GitHub, ...
     age = None
     if verified:
         try:
