@@ -63,7 +63,7 @@ Read the tracker file. A new-shape tracker carries the line `Shape: project-work
 
 3. **Reconcile reality.** For in-flight rows read the PRs the tracker file names (or `gh pr list --search <ticket key>`): `state,mergeable,mergeStateStatus,reviewDecision`. `git worktree list` and branches for cleanup candidates. `ls -t` the project's `docs/plans/` and match any plan newer than the board's verified date against ⬜ rows — a planning session can die before flipping its row.
 
-4. **Check the rules pointer.** The header's `Rules:` path must exist on disk. A missing path (an install cache that moved on update, or a header that predates the line) is drift: report the current real path of `../../docs/project-workflow.md` as the fix.
+4. **Check the rules pointer.** The header's `Rules:` line must name a path that exists on disk. A missing line, a line that names no path, or a path that no longer exists (an install cache that moved on update) is drift: report the current real path of `../../docs/project-workflow.md` as the fix.
 
 5. **Render** (Output). **Report drift, don't fix it** — a "⚠️ Drift" note under the tables.
 
@@ -72,7 +72,7 @@ Read the tracker file. A new-shape tracker carries the line `Shape: project-work
 Do everything in `status`, then, **with targeted string-replace edits only**:
 
 - **Tracker-file drift** → fix the affected board row, Ladders row or detail line. A fact another live thread must learn → a Message; a project-level event with no owning row → one dated line in `archive/maintenance-log.md`.
-- **Rules pointer** → rewrite a `Rules:` line whose path no longer exists to the current real path.
+- **Rules pointer** → rewrite a `Rules:` line whose path no longer exists to the current real path. A `Rules:` line that names no path is replaced, and a missing one is added under the `Shape:` line, in the form `../../templates/tracker.md` gives it, with the current real path. Never write the `Tracker:` line: its root key and who closes tickets are the owner's to fill in.
 - **Stale tickets** → `advance-status` for tickets whose real state plainly advanced (work started → 🟡; work merged → 🟢). `close` only when the config says `done: agent`; under `done: owner` the ticket stays open and is reported "ready to close". An obsolete ticket → `cancel` with a one-line reason, then `reparent` it to `none`. A ticket can be ahead of reality because a person moved it: record the live status, flag the over-advance, never walk it backward.
 - **Messages** → move fully-struck lines to `archive/messages.md`; strike-and-archive dead letters (addressee row 🟢/❌/⚪, or the thread has demonstrably ended). Never strike an ID for a live thread.
 - **Ladders** → fix a stale step chip and the matching Ladders roll-up.
