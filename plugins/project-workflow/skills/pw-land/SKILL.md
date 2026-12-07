@@ -34,10 +34,10 @@ Run by the working agent in hot context, right after the work merges.
 6. **Walk the ticket** for the task. A sub-deliverable without its own ticket walks nothing; the parent deliverable's ticket walks only when its last `Bn` lands.
    - `done: owner` (the default): `advance-status` to 🟢, then `comment` with the PR link and "ready to close". **The ticket stays open; closing it is the owner's move, never yours.** Report "ready to close".
    - `done: agent`: `close` the ticket, unless the merged PR already closed it.
-7. **Clean up the worktree last** — never before step 3's commit. The branch counts as absorbed when its PR is MERGED and its own files match the merge commit (`git diff <merge-commit> <branch> -- <its files>` is empty; a diff against today's base or `git cherry` misleads after squash merges and stacks). Then `git worktree remove <path>` and `git branch -D <branch>`. Uncommitted changes in the worktree → stop and ask.
+7. **Clean up the worktree last** — never before step 3's commit. If another row's bridge still names this branch as its base, the restack the rules doc asks for at the merge was missed: restack that row onto this task's base from its recorded sha, point its PR at that base and set its bridge `base` to it, then restack any row stacked above it in turn. The branch counts as absorbed when its PR is MERGED and its own files match the merge commit (`git diff <merge-commit> <branch> -- <its files>` is empty; a diff against today's base or `git cherry` misleads after squash merges and stacks). Then `git worktree remove <path>` and `git branch -D <branch>`. Uncommitted changes in the worktree → stop and ask.
 8. **Report**: row flipped, ticket position, docs deleted, worktree removed, anything left for the owner.
 
-Land touches only the task's own surfaces: its rows, detail or ladder file, its Ledger note, Queue lines it adds, and its own worktree.
+Land touches only the task's own surfaces: its rows, detail or ladder file, its Ledger note, Queue lines it adds, and its own worktree. The one exception is step 7's restack of a row stacked on the landed branch.
 
 **PR bodies before the merge.** Whoever opens a task's PR references its ticket in the form the sheet's `key-format` gives: the reference-only form under `done: owner`, the closing form only under `done: agent`.
 
