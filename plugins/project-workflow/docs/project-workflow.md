@@ -85,8 +85,9 @@ a `future-`/`findings-` note plus one pointer line; out of scope → Not in this
 Nothing accumulates in the tracker's hot path.
 
 **Closing a design conversation.** Once the owner has settled what they wanted settled, the decision goes to
-`archive/decisions.md` and its owning surface, anything found but not done is routed as above, and the bridge
-takes the remaining scope. Then give the dispatch line and stop.
+`archive/decisions.md` (one entry: the decision, who settled it, what it rejected and why) and its owning surface,
+anything found but not done is routed as above, and the bridge takes the remaining scope. Then give the dispatch
+line and stop.
 
 ## Dispatch and threads
 
@@ -101,8 +102,17 @@ open Next-actions item that names the skill it was started with, then that item'
 **CE interop:** when a CE skill offers a launch, work or goal prompt (or to start the next skill in-session) for
 project work, this line *is* that prompt — write any remaining scope into the bridge first, then point.
 **Cross-repo:** run the line from the bridge's repo; the absolute tracker path lets the fresh session read this
-repo's scratch. **Subagents:** a subagent started mid-session has read neither the tracker nor this doc — name the
-tracker path and this doc's absolute path when you hand one project work.
+repo's scratch.
+**Subagents:** a subagent started mid-session gets the same line and nothing else; a stage with no skill (a CI
+watch) is named in plain words in the skill's place. It reads the tracker header, this doc, its row and its
+detail, then the `archive/decisions.md` entries its bridge names. Before the first dispatch the bridge names what
+every stage needs: the decisions entries that bind the work (named, never copied) and any check already failing on
+the base branch (its name and the date seen; removed when its fix merges). Unless told otherwise a subagent replies
+in under about 150 words: what it produced (a path or URL), pass or fail with the failing names, and what it could
+not settle. Anything longer, or anything another subagent must read, goes in a file and the reply is its path. A
+dispatch that needs a different reply adds one `Return:` line, the only thing the line ever takes. Anything else
+you want to add belongs in the bridge or `archive/decisions.md`: write it there first. A failure a subagent finds
+on the base branch goes in its reply, and the session that dispatched it adds it to the bridge.
 
 Work only your own surface (your row and detail, or your ladder file), with targeted edits — never rewrite the
 tracker. Decisions go to Open decisions; facts another live thread needs go to **Messages**:

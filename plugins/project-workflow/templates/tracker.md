@@ -73,7 +73,8 @@ Decided entries → `archive/decisions.md` once amended into their owning surfac
 ### D1 — <KEY> — <short name>
 
 - **Dispatch bridge:** pre-work → `docs/plans/<file>` (this dir; the branch copy from `/ce-work` until merge) ·
-  repo <repo> · base `<origin/dev>` · fence: <in scope / adjacent work out>.
+  repo <repo> · base `<origin/dev>` · fence: <in scope / adjacent work out> · decisions → `archive/decisions.md`
+  (<the entries that bind this work, by date and title>) · failing on base: <check, date seen; omit when none>.
 - **Journal:** <short working notes; compressed to residue at 🟢 by `/pw-land`. Depth moves to `docs/`.>
 
 <!-- SUB-DELIVERABLES — add inside the owning detail when the work splits. Shape:
