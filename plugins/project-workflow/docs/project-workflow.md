@@ -113,6 +113,21 @@ not settle. Anything longer, or anything another subagent must read, goes in a f
 dispatch that needs a different reply adds one `Return:` line, the only thing the line ever takes. Anything else
 you want to add belongs in the bridge or `archive/decisions.md`: write it there first. A failure a subagent finds
 on the base branch goes in its reply, and the session that dispatched it adds it to the bridge.
+**Stacking.** The next deliverable, sub-deliverable or ladder step with its own PR starts on an open PR's branch as
+soon as that PR exists; it does not wait for checks, review or merge. The orchestrating session dispatches each
+layer as its own thread and owns the watches, the merges and the restack after each merge; a layer's thread stops
+at an open PR. Each upper bridge records ``base `<lower branch>` @ `<sha>` ``, the commit of the layer directly
+below that its branch sits on: the only record of the stack and the anchor of every restack. A lower row never
+names a layer above it. A CI watch is read-only and bound to one commit: it replies green, red with the failing
+names, or superseded when the branch head has moved, and whoever pushes starts the next one. A branch with a layer
+above it takes new commits, not rewritten history; when a rewrite cannot be avoided, the layer directly above
+restacks with `git rebase --onto <new lower head> <recorded sha>`, pushes with `--force-with-lease` and rewrites
+the sha in its bridge. That push rewrites the restacked layer, so the layer above it restacks the same way, and so
+on to the top. A live thread on a layer is told by a Message and restacks itself between stages; otherwise the
+orchestrating session does it. PRs merge bottom-up. To merge the lowest PR: point the PR directly above it at the
+lowest's base, merge, then restack that layer onto that base from its recorded sha and set its bridge `base` to it;
+the layers above restack in turn. A stack may be any depth: restacks run bottom-up from the layer directly above
+the change, and each layer adds one restack per rewrite below it.
 
 Work only your own surface (your row and detail, or your ladder file), with targeted edits — never rewrite the
 tracker. Decisions go to Open decisions; facts another live thread needs go to **Messages**:
