@@ -75,7 +75,7 @@ Template `Dispatch bridge` bullet, after ``base `<origin/dev>` ``:
 
 `/pw-status` step 3 "Reconcile reality", appended:
 
-> A bridge whose `base` names a branch that no longer exists on the remote → flag it: the row needs a restack.
+> An in-flight row whose bridge `base` names a branch that no longer exists on the remote → flag it: the row needs a restack.
 
 ## Implementation Units
 
