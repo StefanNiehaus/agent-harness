@@ -40,6 +40,9 @@ Agent tools may put worktrees inside the clone (Claude Code uses `.claude/worktr
 `.worktrees/` are gitignored and left out of the test that checks a non-git copy of the repo, so a worktree's
 copy of the deliberately bad fixtures cannot fail it. Keep any new worktree location out of both.
 
+The gitignored `scratch/` at the repo root is left out of that test too. It holds a user's project notes, which
+may name their own trackers and sites, and it never ships.
+
 ### On Windows
 
 Run the tests in WSL, not Git Bash. Git Bash fails them for reasons that have nothing to do with the repo: its
