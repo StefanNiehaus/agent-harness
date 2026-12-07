@@ -5,7 +5,8 @@
 #   pw-board show [<project>] [--width N] the glance: rows, critical path, next actions, Queue, open decisions
 #   pw-board rows [<project>]             TSV: id, kind, chip, status (line|pick|none), line, brief path, label
 #   pw-board line <project> <id>          the dispatch line for one row (D3, D1:B2), or `next`: the first
-#                                         Next-actions item that names a skill in backticks
+#                                         open (not struck through) Next-actions item that names a skill
+#                                         in backticks
 #   pw-board json [<project>]             the whole board as JSON ("schema": "pw-board/1")
 #
 #   --repo <dir>   find projects through this repo's main checkout instead of the current directory's
@@ -15,7 +16,7 @@
 # Exit codes: 0 ok · 1 old-shape tracker, no board · 2 usage or no single matching project ·
 # 3 `line` on a row whose next skill must be picked (one candidate line per skill on stdout) ·
 # 4 `line` on a row with no dispatch line (done, folded, cancelled, or a Queue handle), or `next` when no
-# Next-actions item names a skill.
+# open Next-actions item names a skill.
 import datetime
 import json
 import os
@@ -32,6 +33,8 @@ SHAPE_RE = re.compile(r"Shape:\s*project-workflow/v1\b")
 SKILL_RE = re.compile(r"(?<![^\s])/[A-Za-z][\w:.-]*")
 CODE_RE = re.compile(r"`([^`]*)`")
 ROOT_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*-\d+")
+# A Next-actions item finished in place: struck whole, or its leading part struck and followed by `done`.
+STRUCK_RE = re.compile(r"~~(?:(?!~~).)+~~\W*(?:$|done\b)", re.I)
 
 
 class Exit(Exception):
@@ -318,7 +321,7 @@ def load(folder):
         return {"schema": SCHEMA, "project": project, "board": None, "reason": reason}
 
     lines = text.splitlines()
-    verified = re.search(r"^\w+ verified (\d{4}-\d{2}-\d{2})", text, re.M)
+    verified = re.search(r"^\w+(?: and PRs)? verified (\d{4}-\d{2}-\d{2})", text, re.M)
     age = None
     if verified:
         try:
@@ -339,7 +342,7 @@ def load(folder):
     next_actions = []
     for m in (re.match(r"^\d+\.\s+(.*)$", l) for l in section(lines, "Next actions")):
         if m:
-            skill = next(iter(skills_in(m.group(1))), None)
+            skill = None if STRUCK_RE.match(m.group(1)) else next(iter(skills_in(m.group(1))), None)
             next_actions.append({"text": plain(m.group(1)).rstrip("."), "skill": skill,
                                  "line": dispatch_line(skill, name, "next", tracker) if skill else None})
     return {"schema": SCHEMA, "project": project, "raw": True, "board": {
@@ -489,7 +492,7 @@ def main(argv):
     elif cmd == "line" and rest[1].lower() == "next":
         line = next((a["line"] for a in data["board"]["next_actions"] if a["line"]), None)
         if line is None:
-            raise Exit(4, "no Next-actions item names a skill in backticks: no dispatch line")
+            raise Exit(4, "no open Next-actions item names a skill in backticks: no dispatch line")
         print(line)
     elif cmd == "line":
         row = find_row(data, rest[1])

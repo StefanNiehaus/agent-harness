@@ -43,8 +43,9 @@ Columns: Entry = the recipe up to /ce-plan. | D9 | <KEY> | guidance | `/ce-plan`
 
 Dispatch each item with the formula in the rules doc; its bridge below is the context.
 
-1. **D3 — run the plan** with `/ce-work` once CI is green.
-2. **D1:B3 — start once B2 merges.**
+1. ~~**D2 — review the sync PR** with `/ce-code-review`.~~ done 2026-11-21
+2. **D3 — run the plan** with `/ce-work` once CI is green.
+3. **D1:B3 — start once B2 merges.**
 
 ## Open decisions
 
