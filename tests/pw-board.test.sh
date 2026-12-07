@@ -83,7 +83,7 @@ check "a row with no skill in its clause exits 3" "$rc" 3
 check "a sub-deliverable offers its parent's recipe: Entry, /ce-work, Exit" "$out" \
   "$(for s in /ce-brainstorm /ce-plan /ce-work /ce-compound; do line_for "$s" D1:B3; done)"
 
-check "line next gives the first Next-actions item's skill the rules-doc line" "$("$reader" line "$fx" next)" \
+check "line next skips a struck item and gives the first open item's skill the rules-doc line" "$("$reader" line "$fx" next)" \
   "$(line_for /ce-work next)"
 
 out=$("$reader" line "$fx" retry-backoff 2>/dev/null); rc=$?
@@ -108,7 +108,9 @@ check "the queue lists handles in order, skipping placeholders and comments" \
   "$(printf '%s\n' "$json" | jq_ "','.join(d['board']['queue']['handles'])")" "retry-backoff,export-csv"
 check "verified date and age" "$(printf '%s\n' "$json" | jq_ "d['board']['verified'], d['board']['verified_age_days']")" "2026-11-22 4"
 check "a Next-actions item naming no skill has no line" \
-  "$(printf '%s\n' "$json" | jq_ "d['board']['next_actions'][1]['line']")" None
+  "$(printf '%s\n' "$json" | jq_ "d['board']['next_actions'][2]['line']")" None
+check "a Next-actions item struck through as done has no line" \
+  "$(printf '%s\n' "$json" | jq_ "d['board']['next_actions'][0]['line']")" None
 check "open decisions skip the struck one" "$(printf '%s\n' "$json" | jq_ "len(d['board']['decisions'])")" 3
 check "a .md brief resolves to an absolute path that exists" \
   "$(printf '%s\n' "$json" | jq_ "d['board']['decisions'][0]['brief_path'], d['board']['decisions'][0]['exists']")" \
@@ -242,15 +244,15 @@ done
 check "every subcommand runs against a read-only copy" "$fails" 0
 check "the folder is unchanged after every subcommand" "$(sums)" "$before"
 
-# ---- any tracker's name may stand before "verified" ----
+# ---- any tracker's name may stand before "verified", with "and PRs" after it ----
 named=$(new_temp)/GH-12-stoep-sync
 cp -R "$fixtures/GH-12-stoep-sync" "$named"
 python3 - "$named/tracker.md" <<'PY2'
 import sys
 p = sys.argv[1]
-text = open(p).read().replace("Tracker verified", "Jira verified")
+text = open(p).read().replace("Tracker verified", "Jira and PRs verified")
 open(p, "w").write(text)
 PY2
-check "a Jira verified line gives the verified date" "$("$reader" json "$named" | jq_ "d['board']['verified']")" 2026-11-22
+check "a Jira and PRs verified line gives the verified date" "$("$reader" json "$named" | jq_ "d['board']['verified']")" 2026-11-22
 
 [ "$bad" -eq 0 ]
