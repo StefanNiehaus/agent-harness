@@ -34,7 +34,7 @@ SKILL_RE = re.compile(r"(?<![^\s])/[A-Za-z][\w:.-]*")
 CODE_RE = re.compile(r"`([^`]*)`")
 ROOT_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*-\d+")
 # A Next-actions item finished in place: struck whole, or its leading part struck and followed by `done`.
-STRUCK_RE = re.compile(r"~~.+~~\W*$|~~.+?~~\W*done\b", re.I)
+STRUCK_RE = re.compile(r"~~(?:(?!~~).)+~~\W*(?:$|done\b)", re.I)
 
 
 class Exit(Exception):
