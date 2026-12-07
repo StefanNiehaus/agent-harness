@@ -19,9 +19,11 @@ lacks() { if printf '%s\n' "$2" | grep -qF -- "$3"; then not_ok "$1" "unexpected
 jq_() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 row() { printf '%s\n' "$1" | jq_ "next(r for r in d['board']['rows'] if r['id']=='$2')['$3']"; }
 
-temps=()
-new_temp() { local t; t=$(mktemp -d); temps+=("$t"); echo "$t"; }
-trap 'chmod -R u+w "${temps[@]}" 2>/dev/null; rm -rf "${temps[@]}"' EXIT
+# One parent folder holds every temp folder: new_temp runs in a $(...) subshell, so it cannot record what it
+# made in a variable here, and the trap only has to remove the parent.
+temps=$(mktemp -d)
+new_temp() { mktemp -d "$temps/t.XXXXXX"; }
+trap 'chmod -R u+w "$temps" 2>/dev/null; rm -rf "$temps"' EXIT
 
 work=$(new_temp)
 cp -R "$fixtures/GH-12-stoep-sync" "$fixtures/old-shape" "$work/"
@@ -32,13 +34,23 @@ line_for() { echo "$1 GH-12-stoep-sync, $2 — first read the tracker at $tracke
 # ---- the reader itself ----
 [ -x "$reader" ] && ok "the reader is executable" || not_ok "the reader is executable"
 third=$(python3 - "$reader" <<'PY'
-import re, sys
+import importlib.util, re, sys, sysconfig
 mods = set()
 for line in open(sys.argv[1], encoding="utf-8"):
     m = re.match(r"\s*(?:import|from)\s+([\w.]+)", line)
     if m:
         mods.add(m.group(1).split(".")[0])
-print(" ".join(sorted(m for m in mods if m not in sys.stdlib_module_names)) or "stdlib only")
+def stdlib(name):
+    if hasattr(sys, "stdlib_module_names"):  # Python 3.10+
+        return name in sys.stdlib_module_names
+    # Older Pythons (macOS ships 3.9): a stdlib module is built in or lives under the stdlib path.
+    spec = importlib.util.find_spec(name)
+    if spec is None:
+        return False
+    origin = spec.origin or ""
+    return origin in ("built-in", "frozen") or (
+        origin.startswith(sysconfig.get_paths()["stdlib"]) and "site-packages" not in origin)
+print(" ".join(sorted(m for m in mods if not stdlib(m))) or "stdlib only")
 PY
 )
 check "the reader imports only the standard library" "$third" "stdlib only"
