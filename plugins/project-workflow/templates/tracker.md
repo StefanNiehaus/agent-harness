@@ -64,7 +64,7 @@ next skill in backticks gets a derived line with task id `next`.
 
 Decided entries → `archive/decisions.md` once amended into their owning surface.
 
-- _(none open)_ · <or: **<question> — open (<who>, gates `<handle>`):** <frame> → `briefs/<id>-<topic>.md|.html`.>
+- _(none open)_ · <or: **<question> — open (<who>, gates `<handle>`):** <frame> → `briefs/<id>-<topic>.html|.md`.>
 
 ---
 

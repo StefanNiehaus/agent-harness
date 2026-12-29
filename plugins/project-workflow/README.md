@@ -11,7 +11,7 @@ work, and four skills keep it honest against your ticket tracker.
 | `/pw-open [<what you want to accomplish>]` | Asks for a short description if you give none, cuts the root ticket from it, creates the project folder from the templates and seeds its queue. `/pw-open <root key>` uses a ticket you already have. |
 | `/pw-status <project> [sweep]` | Reconciles the tracker file against live tickets, PRs and worktrees and renders a plain-English board. `sweep` also fixes drift. |
 | `/pw-land <project> <task-id>` | Lands a merged deliverable: flips its row, walks its ticket, cleans up its worktree. `/pw-land <project> close` closes and archives the project. |
-| `/pw-brief <project> <id> <topic>` | Writes a decision brief for the project owner: markdown that reads in the terminal, or a self-contained HTML page outside one. Asking for a format wins. |
+| `/pw-brief <project> <id> <topic>` | Writes a decision brief for the project owner: a self-contained HTML page, or markdown if you ask for it or set `brief_format: md` in the [repo config](docs/config.md). |
 
 The rules every thread follows are in [`docs/project-workflow.md`](docs/project-workflow.md). Nothing depends on
 injecting them into a session: each skill reads them when it starts, and every tracker file's header carries their
@@ -21,18 +21,14 @@ path.
 with a one-line summary above the prompt and a card under each brief. The skills work without it.
 
 **Optional, Claude Code only:** when the plugin is installed as a Claude Code plugin (not through `bin/install`),
-its session-start hook tells `/pw-brief` whether the session is a terminal one: markdown in a terminal or tmux,
-HTML in the desktop app, IDE or web. `brief_format: md` or `html` in the repo config (see
-[`docs/config.md`](docs/config.md)) pins the format either way; without the hook and a pinned value, briefs are
-markdown. Asking for a format always wins. A second hook, at session start and subagent start, points the thread
-at the rules doc and the repo's newest trackers, but only in a repo that has opted in and holds a project; nothing
-depends on it.
+a hook at session start and subagent start points the thread at the rules doc and the repo's newest trackers, but
+only in a repo that has opted in and holds a project; nothing depends on it.
 
 ## Extras: the board in a tmux popup
 
 [`extras/`](extras/) holds examples for reading the board between sessions, outside any agent. Nothing in the
 plugin depends on them; copy and change them freely. They need tmux, fzf 0.38 or newer and python3, and glow
-to read markdown briefs.
+to read markdown briefs. HTML briefs open in your default app.
 
 - [`pw-board-popup`](extras/pw-board-popup) lists the project's rows through fzf, with the glance as preview.
   `enter` dispatches the row's line, `ctrl-y` copies it, `ctrl-o` opens the row's brief, and `ctrl-r`
