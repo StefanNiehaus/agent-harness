@@ -1,11 +1,11 @@
 ---
 name: pw-brief
-description: Use when the user or an agent wants a decision brief for the project owner — phrases like "/pw-brief", "write a brief for this", "write a review page for this", "make me a page comparing the options", "put the current vs proposed design on a page", or "update the D2 brief". Writes one brief into the project's `briefs/` folder — markdown in a terminal session, a self-contained HTML page otherwise, and whichever format is explicitly asked for — under the terse contract (decision first, one line per item, latest state only, decided picks stay visible), overwriting an earlier revision of the same brief, and returns its absolute path.
+description: Use when the user or an agent wants a decision brief for the project owner — phrases like "/pw-brief", "write a brief for this", "write a review page for this", "make me a page comparing the options", "put the current vs proposed design on a page", or "update the D2 brief". Writes one brief into the project's `briefs/` folder — a self-contained HTML page by default, markdown when asked for or configured — under the terse contract (decision first, one line per item, latest state only, decided picks stay visible), overwriting an earlier revision of the same brief, and returns its absolute path.
 ---
 
 # /pw-brief — write a decision brief into `briefs/`
 
-`/pw-brief <project> <id> <topic>`. A brief is one file that puts a decision, a confirmation or a comparison in front of the project owner: markdown in a terminal session, a self-contained HTML page otherwise; an explicit request for a format wins. The substance comes from the current conversation (the design, options, evidence or decision the brief is for); this skill fixes where it goes and how it reads.
+`/pw-brief <project> <id> <topic>`. A brief is one file that puts a decision, a confirmation or a comparison in front of the project owner: a self-contained HTML page by default, or markdown; an explicit request for a format wins. The substance comes from the current conversation (the design, options, evidence or decision the brief is for); this skill fixes where it goes and how it reads.
 
 ## Start (every run)
 
@@ -19,10 +19,9 @@ description: Use when the user or an agent wants a decision brief for the projec
 2. **Pick the format**, `md` or `html`; the first match wins:
    1. The prompt explicitly asks for a format (markdown or md; HTML or a page) → that format.
    2. Revising an existing brief (same `<id>-<topic>`, either extension) → keep its format.
-   3. Repo config `brief_format` (read as in Start step 3, the local file overriding) is `md` or `html` → that format. `auto` or unset falls through.
-   4. The session's context holds a line containing `project-workflow brief format: md` or `project-workflow brief format: html` → that format.
-   5. Otherwise markdown.
-3. **Name the file** `briefs/<id>-<topic>.md` or `briefs/<id>-<topic>.html` per the format: `<id>` is the ticket key or task id the brief serves (`gh-12`, `d2-b3`, `cb3`), `<topic>` 2–6 kebab-case words; both lower-case. Create `briefs/` if missing.
+   3. Repo config `brief_format` (read as in Start step 3, the local file overriding) is `md` → markdown.
+   4. Otherwise HTML, in every kind of session. An `auto` left in an older config means this default.
+3. **Name the file** `briefs/<id>-<topic>.html` or `briefs/<id>-<topic>.md` per the format: `<id>` is the ticket key or task id the brief serves (`gh-12`, `d2-b3`, `cb3`), `<topic>` 2–6 kebab-case words; both lower-case. Create `briefs/` if missing.
 4. **Existing file → revise in place.** Read it first; carry forward every decided pick (with its date and who decided) and drop superseded content. Never write `-v2` copies — the folder holds only the latest state. A revision keeps the existing format unless the prompt explicitly asks to switch. On a switch, read the old file, carry every decided pick into the new-format file, and delete the old file once the new one is written. Never keep both extensions of one brief.
 5. **Write the brief** (contract and format rules below) and **return its absolute path**. After a format switch, also name the old path, so the caller repoints anything that cites it. Do not edit the tracker: the bridge, Queue line or open decision that needs the brief cites the path itself.
 

@@ -6,7 +6,7 @@
 #   pw-board-popup [--repo <dir>] dispatch <project> <id>   hand the row's line to the launch hook
 #   pw-board-popup [--repo <dir>] copy <project> <id>       copy the row's line
 #   pw-board-popup [--repo <dir>] reconcile <project>       hand `/pw-status <project>` to the launch hook
-#   pw-board-popup [--repo <dir>] brief <project> <id>      open the row's brief (glow for .md, else $PAGER)
+#   pw-board-popup [--repo <dir>] brief <project> <id>      open the row's brief (.html in the default app, .md in glow)
 #   pw-board-popup [--repo <dir>] preview <project> <id>    the preview pane: the row's line, then the glance
 #   pw-board-popup [--repo <dir>] status                    one line for the newest project, for status-right
 #
@@ -98,12 +98,29 @@ folder_of() {
   printf '%s' "$json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["project"]["folder"])'
 }
 
+# open_page <file>: hands an HTML file to the default app, or fails when there is no desktop to open it on.
+# In the background and immune to hangup, so closing the popup does not close a browser it started. The trap is
+# set before the fork: with nohup the script can exit, and the hangup arrive, before nohup has taken effect.
+open_page() {
+  local opener
+  if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v xdg-open >/dev/null; then
+    opener=xdg-open
+  elif [ "$(uname)" = Darwin ]; then
+    opener=open
+  else
+    return 1
+  fi
+  trap '' HUP
+  "$opener" "$1" </dev/null >/dev/null 2>&1 &
+}
+
 open_brief() {
   local status line brief
   read_row "$1" "$2"
   [ -n "$brief" ] || die "$2 has no brief"
   [ -f "$brief" ] || die "brief not found: $brief"
   case "$brief" in
+    *.html) open_page "$brief" && return ;;
     *.md) [ -t 1 ] && command -v glow >/dev/null && { glow -p "$brief"; return; } ;;
   esac
   "${PAGER:-less}" "$brief"

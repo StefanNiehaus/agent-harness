@@ -5,9 +5,9 @@ skills write the tracker, and the board shows it. Nothing in the skills depends 
 
 - **Board pane** (`/pw-board`): the project's title and root, when the tracker was last verified and edited,
   each deliverable and sub-deliverable with its plain-English outcome, state chip and clause, then the critical
-  path, every next action, the Queue and unread Messages. A "Needs you" box lists open decisions: **View** opens a
-  `.md` brief in a pane beside the chat (a brief over 90,000 characters shows its start with a notice and an
-  **Open file** button for the whole file), **Open** opens a `.html` brief in your default app, and a brief that is
+  path, every next action, the Queue and unread Messages. A "Needs you" box lists open decisions: **Open** opens a
+  `.html` brief in your default app, **View** opens a `.md` brief in a pane beside the chat (a brief over 90,000
+  characters shows its start with a notice and an **Open file** button for the whole file), and a brief that is
   not on disk shows "(missing)". **Reconcile** runs `/pw-status <project>` (read-only); **Sweep** runs
   `/pw-status <project> sweep` (may write). With several projects, a picker chooses one.
 - **Dispatch lines:** a row or next action that names its next skill shows its start line with **Copy** (where
@@ -18,8 +18,8 @@ skills write the tracker, and the board shows it. Nothing in the skills depends 
   cursor, as Fill does.
 - **Band above the prompt:** the active project's chips, open decisions and unread messages, with Board and
   Hide buttons. It hides itself when the repo has no project.
-- **Brief card:** when `/pw-brief` writes `scratch/<project>/briefs/<id>-<topic>.md` or `.html`, a card under
-  that tool call shows the brief's title with **View** (markdown) or **Open** (HTML).
+- **Brief card:** when `/pw-brief` writes `scratch/<project>/briefs/<id>-<topic>.html` or `.md`, a card under
+  that tool call shows the brief's title with **Open** (HTML) or **View** (markdown).
 
 It finds projects in `scratch/*/tracker.md` under the repo's main checkout. The board itself comes from the
 plugin's tracker reader, [`bin/pw-board`](../bin/pw-board): the mod runs `python3 ../bin/pw-board json

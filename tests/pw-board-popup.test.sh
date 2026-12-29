@@ -65,6 +65,20 @@ check "preview starts with the row's line" "${out%%$'\n'*}" "$line"
 out=$(PAGER=cat "$popup" brief "$fx" decision-1 2>&1)
 check "brief opens the row's brief" "$(printf '%s' "$out" | grep -c 'Merge strategy brief')" 1
 
+html="$fx/briefs/d6-archive-format.html"
+echo '<title>Archive format brief</title>' > "$html"
+printf '#!/bin/sh\nsleep 1\nprintf "%%s\\n" "$1" > "%s/opened"\n' "$work" > "$bin/xdg-open"
+printf '#!/bin/sh\necho Linux\n' > "$bin/uname"
+chmod +x "$bin/xdg-open" "$bin/uname"
+out=$(PAGER=cat "$popup" brief "$fx" decision-2 2>&1)
+check "with no display, an HTML brief goes to the pager" "$out" "<title>Archive format brief</title>"
+# Run in a terminal of its own that hangs up when the script exits, as a popup's does. The fake opener is still
+# sleeping then, so it records its argument only if it survives.
+out=$(DISPLAY=:0 PAGER=cat python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' "$popup" brief "$fx" decision-2 </dev/null 2>&1)
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$work/opened" ] && break; sleep 0.5; done
+check "with a display, an HTML brief opens in the default app and outlives the popup" \
+  "$(cat "$work/opened" 2>/dev/null)|$out" "$html|"
+
 repo="$work/repo"
 git init -q "$repo"
 mkdir -p "$repo/scratch"

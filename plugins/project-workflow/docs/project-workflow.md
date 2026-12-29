@@ -52,7 +52,7 @@ scratch/<KEY>-<short-name>/        # root key exactly as the tracker's op sheet 
 ├── ladders/<NAME>.md        # one named queue of small one-PR fixes under one umbrella ticket
 ├── docs/                    # plans/ ideation/ reviews/ · brainstorms/ (legacy, read-only)
 │                            #   depth notes: concept- grounding- findings- future- (no other prefixes)
-├── briefs/<id>-<topic>.md|.html  # owner decision briefs (`/pw-brief`): `.md` in a terminal, else `.html`
+├── briefs/<id>-<topic>.html|.md  # owner decision briefs (`/pw-brief`): `.html` by default, `.md` on request
 ├── proof/<id>-<topic>/      # one verification: README.md · harness/ · inputs/ · runs/<run>/
 └── archive/                 # decisions.md · maintenance-log.md · messages.md · <file>-<YYYY-MM-DD>-<reason>.md
 ```
